@@ -8,6 +8,7 @@
 0x8005c438 CdReady
 0x8005bac8 CdRead
 0x8005bbd8 CdReadSync
+0x8005c468 CdReadyCallback
 0x8005b2ac StartPAD
 0x8005ada4 VSync
 # libgpu's driver table (at 0x800684a8, reached through the pointer at 0x800684e8): its entries, by role
@@ -25,3 +26,17 @@
 0x800597a8 GpuRunQueue
 0x80058bf0 GpuStatus
 0x80058cec GpuClear
+# libspu: the functions that reach the sound processor (docs/RECOMP_NOTES.md section 8)
+0x8005f100 SpuInitHardware
+0x8005f364 SpuWriteByIo
+0x8005f59c SpuTransfer
+0x8005f4e4 SpuTransferEnd
+0x8005f8ac SpuSetRegister
+0x8005f8f8 SpuSetRegisterAddress
+0x8005ff50 SpuSetVoiceAttrRange
+0x8005cc84 SpuSetKey
+0x8005ca4c SpuGetKeyStatus
+0x8005d0dc SpuGetAllKeysStatus
+0x8005d220 SpuSetVoiceVolume
+0x8005cc1c SpuSetVoicePitch
+0x8005d164 SpuSetMasterVolume

@@ -1,62 +1,62 @@
-frame 10 ram 5c87c925 scratch 1f116dc5 gte 74a3b1a3 gp0words 20 polys 0 rects 0 lines 0 fills 4 loads 0 otags 0 gteops 0 ticks 151035 fn 800516c0 vram 545c9dc5
-frame 20 ram 497b5c44 scratch 1f116dc5 gte 28213d43 gp0words 18 polys 0 rects 0 lines 4 fills 0 loads 0 otags 1 gteops 0 ticks 339997 fn 8005d260 vram fa6960ae
-frame 30 ram 4a8e5f8b scratch 1f116dc5 gte 28213d43 gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 539997 fn 800da0e4 vram 46f1bc5b
-frame 40 ram 7a8f2a7c scratch 1f116dc5 gte 28213d43 gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 739997 fn 800da0e4 vram 707be6ef
-frame 50 ram 01c55f38 scratch 1f116dc5 gte 28213d43 gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 939997 fn 800da0e4 vram e19d2cae
-frame 60 ram 7ba7bddc scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1134361 fn 80039114 vram 221cdc20
-frame 70 ram 7312edf4 scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1200345 fn 800559a8 vram 614466dd
-frame 80 ram 0ee3037a scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1200365 fn 800559a8 vram bf3aaf6b
-frame 90 ram 006f7cf8 scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1200385 fn 800559a8 vram b5c51ff7
-frame 100 ram 38e5c7ce scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1200405 fn 800559a8 vram 311e8c29
-frame 110 ram 4c7ab89c scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1200425 fn 800559a8 vram 156e903f
-frame 120 ram 927bd532 scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1200445 fn 800559a8 vram 7bb85a14
-frame 130 ram bcdbff80 scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1200465 fn 800559a8 vram 0fac7e87
-frame 140 ram 836faafd scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1200485 fn 800559a8 vram 6af33f8e
-frame 150 ram f01d4465 scratch 5678b6a2 gte b6b177fd gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 8 ticks 1200547 fn 8001a6dc vram 48c440bc
-frame 160 ram 13ee8555 scratch f326738f gte 1d9a8ae6 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 50509 ticks 1252829 fn 8001a6dc vram 6d831237
-frame 170 ram 4dc9e98a scratch da861342 gte 591d1dd0 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 102265 ticks 1306307 fn 8001a6dc vram 6236fbf4
-frame 180 ram 8e0d6432 scratch 63407840 gte 1dc2fb4d gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 155011 ticks 1360730 fn 8001a6dc vram e63fc2bc
-frame 190 ram 3ce8be6e scratch d403d825 gte 0d05aa55 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 208187 ticks 1415587 fn 8001a6dc vram 8a9d5869
-frame 200 ram 4592ee1f scratch 9a08ada7 gte b2ab9c79 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 260553 ticks 1469734 fn 8001a6dc vram 7a1c2ebb
-frame 201 ram ee6953f7 scratch 7ae4a9ad gte 8f8f3287 gp0words 9014 polys 1033 rects 1 lines 0 fills 1 loads 0 otags 1 gteops 271136 ticks 1480676 fn 8001a6dc vram 2a2e5a82
-frame 210 ram 0ae71993 scratch a5d56913 gte 2ef737e3 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 313515 ticks 1524472 fn 8001a6dc vram 45c19175
-frame 220 ram 5add57f0 scratch 59ad7875 gte 3fd09578 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 365825 ticks 1578638 fn 8001a6dc vram 67c25b4a
-frame 230 ram cc205ad6 scratch 11b7933a gte 61b59508 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 417711 ticks 1632431 fn 8001a6dc vram b6e6737d
-frame 240 ram 3835e322 scratch 5a40d95b gte 87fbe404 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 468755 ticks 1685675 fn 8001a6dc vram 4edd83a7
-frame 250 ram 1f1438cb scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1707562 fn 0012b51c vram d8b812ae
-frame 260 ram a8226ee4 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1708932 fn 0012b51c vram d8b812ae
-frame 270 ram c1dbedc0 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1710302 fn 0012b51c vram d8b812ae
-frame 280 ram 8301ffb7 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1711672 fn 0012b51c vram d8b812ae
-frame 290 ram 103fff75 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1713042 fn 0012b51c vram d8b812ae
-frame 300 ram 6d425e72 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1714412 fn 0012b51c vram d8b812ae
-frame 310 ram e42de5b9 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1715782 fn 0012b51c vram d8b812ae
-frame 320 ram aade0816 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1717152 fn 0012b51c vram d8b812ae
-frame 330 ram f86e21e0 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1718522 fn 0012b51c vram d8b812ae
-frame 340 ram abf68937 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1719892 fn 0012b51c vram d8b812ae
-frame 350 ram 5d90fdbe scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1721262 fn 0012b51c vram d8b812ae
-frame 360 ram b0492ca5 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1722632 fn 0012b51c vram d8b812ae
-frame 370 ram 9323119b scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1724002 fn 0012b51c vram d8b812ae
-frame 380 ram 19456e80 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1725372 fn 0012b51c vram d8b812ae
-frame 390 ram caeba93f scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1726742 fn 0012b51c vram d8b812ae
-frame 400 ram 7ba998fc scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1728112 fn 0012b51c vram d8b812ae
-frame 410 ram 082952b5 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1729482 fn 0012b51c vram d8b812ae
-frame 420 ram 1aa23172 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1730852 fn 0012b51c vram d8b812ae
-frame 430 ram 216760ca scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1733112 fn 0012b51c vram 8921b0e6
-frame 440 ram 2c4c8b01 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1735572 fn 0012b51c vram 8921b0e6
-frame 450 ram f3e6f767 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1738032 fn 0012b51c vram 8921b0e6
-frame 451 ram 4ff3cb70 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1738278 fn 0012b51c vram 8921b0e6
-frame 460 ram 2a58e7af scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1740492 fn 0012b51c vram 8921b0e6
-frame 470 ram 60134800 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1742952 fn 0012b51c vram 8921b0e6
-frame 480 ram b826abb5 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1745412 fn 0012b51c vram 8921b0e6
-frame 490 ram a71f8d2f scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1747872 fn 0012b51c vram 8921b0e6
-frame 500 ram 7898ed90 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1750332 fn 0012b51c vram 8921b0e6
-frame 510 ram f2381e83 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1752792 fn 0012b51c vram 8921b0e6
-frame 520 ram 1ef56fc5 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1755252 fn 0012b51c vram 8921b0e6
-frame 530 ram 62ccc87f scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1757712 fn 0012b51c vram 8921b0e6
-frame 540 ram 7e60ec2c scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1760172 fn 0012b51c vram 8921b0e6
-frame 550 ram d2772c1b scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1762632 fn 0012b51c vram 8921b0e6
-frame 560 ram 123da2b0 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1765092 fn 0012b51c vram 8921b0e6
-frame 570 ram 42919b56 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1767552 fn 0012b51c vram 8921b0e6
-frame 580 ram 52e29505 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1770012 fn 0012b51c vram 8921b0e6
-frame 590 ram c6382dec scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1772472 fn 0012b51c vram 8921b0e6
-frame 600 ram 8bfbdfd3 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1774932 fn 0012b51c vram 8921b0e6
+frame 10 ram 20c907a9 scratch 1f116dc5 gte 74a3b1a3 gp0words 20 polys 0 rects 0 lines 0 fills 4 loads 0 otags 0 gteops 0 ticks 150202 fn 800516c0 vram 545c9dc5 audio 2e4280b8aed65d55
+frame 20 ram dba364c8 scratch 1f116dc5 gte 28213d43 gp0words 18 polys 0 rects 0 lines 4 fills 0 loads 0 otags 1 gteops 0 ticks 339164 fn 8005d260 vram fa6960ae audio 2e4280b8aed65d55
+frame 30 ram 9a80c68a scratch 1f116dc5 gte 28213d43 gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 539164 fn 800da0e4 vram 46f1bc5b audio 2e4280b8aed65d55
+frame 40 ram fa9a93c2 scratch 1f116dc5 gte 28213d43 gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 739164 fn 800da0e4 vram 707be6ef audio 2e4280b8aed65d55
+frame 50 ram 9a76a5cc scratch 1f116dc5 gte 28213d43 gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 939164 fn 800da0e4 vram e19d2cae audio 2e4280b8aed65d55
+frame 60 ram 04df92b1 scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1133527 fn 80039114 vram 221cdc20 audio 2e4280b8aed65d55
+frame 70 ram c2f43211 scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1199511 fn 800559a8 vram 614466dd audio 2e4280b8aed65d55
+frame 80 ram a3b37297 scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1199531 fn 800559a8 vram bf3aaf6b audio 2e4280b8aed65d55
+frame 90 ram e10b042d scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1199551 fn 800559a8 vram b5c51ff7 audio 2e4280b8aed65d55
+frame 100 ram e6896003 scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1199571 fn 800559a8 vram 311e8c29 audio 2e4280b8aed65d55
+frame 110 ram 41fc1cb9 scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1199591 fn 800559a8 vram 156e903f audio 2e4280b8aed65d55
+frame 120 ram 7025bf8f scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1199611 fn 800559a8 vram 7bb85a14 audio 2e4280b8aed65d55
+frame 130 ram 3e1b4b35 scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1199631 fn 800559a8 vram 0fac7e87 audio 2e4280b8aed65d55
+frame 140 ram 4df76d84 scratch 1f116dc5 gte 09ae8b5c gp0words 5 polys 1 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 0 ticks 1199651 fn 800559a8 vram 6af33f8e audio 2e4280b8aed65d55
+frame 150 ram 4d8d2613 scratch 5678b6a2 gte b6b177fd gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 8 ticks 1199713 fn 8001a6dc vram 48c440bc audio 2e4280b8aed65d55
+frame 160 ram 8023c5ba scratch f326738f gte 1d9a8ae6 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 50509 ticks 1251880 fn 8001a6dc vram 6d831237 audio 2e4280b8aed65d55
+frame 170 ram 365eaca1 scratch da861342 gte 591d1dd0 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 102265 ticks 1305243 fn 8001a6dc vram 6236fbf4 audio 4b99c7735796432b
+frame 180 ram 57d5f069 scratch 63407840 gte 1dc2fb4d gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 155011 ticks 1359551 fn 8001a6dc vram e63fc2bc audio 93dd17a6b7fb317c
+frame 190 ram f59df585 scratch d403d825 gte 0d05aa55 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 208187 ticks 1414293 fn 8001a6dc vram 8a9d5869 audio 7b28be26d54961ef
+frame 200 ram 93ea4850 scratch 9a08ada7 gte b2ab9c79 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 260553 ticks 1468325 fn 8001a6dc vram 7a1c2ebb audio 3d587d6771d2f7cc
+frame 201 ram 75079b50 scratch 7ae4a9ad gte 8f8f3287 gp0words 9014 polys 1033 rects 1 lines 0 fills 1 loads 0 otags 1 gteops 271136 ticks 1479244 fn 8001a6dc vram 2a2e5a82 audio 69e6acbd89f8554b
+frame 210 ram 25c7bb00 scratch a5d56913 gte 2ef737e3 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 313515 ticks 1522948 fn 8001a6dc vram 45c19175 audio 4d85460c5a7ce136
+frame 220 ram 77be38cf scratch 59ad7875 gte 3fd09578 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 365825 ticks 1576999 fn 8001a6dc vram 67c25b4a audio f5571514d740adca
+frame 230 ram 4b1389f5 scratch 11b7933a gte 61b59508 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 417711 ticks 1630677 fn 8001a6dc vram b6e6737d audio 96dc8657445061f0
+frame 240 ram 3303d521 scratch 5a40d95b gte 87fbe404 gp0words 0 polys 0 rects 0 lines 0 fills 0 loads 0 otags 0 gteops 468755 ticks 1683806 fn 8001a6dc vram 4edd83a7 audio 7dc2a178556a7ddb
+frame 250 ram 66ad32d4 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1705647 fn 0012b51c vram d8b812ae audio a05e7c989cfaba2c
+frame 260 ram ff497b3f scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1707017 fn 0012b51c vram d8b812ae audio 622fbe4c47b9f56f
+frame 270 ram 81f7d78b scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1708387 fn 0012b51c vram d8b812ae audio 5f3c845a57fe7b17
+frame 280 ram 11228750 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1709757 fn 0012b51c vram d8b812ae audio dd2d2c6b4ba5ad09
+frame 290 ram a01bf3ba scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1711127 fn 0012b51c vram d8b812ae audio 472b93ec22b871cd
+frame 300 ram 8eb64fb9 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1712497 fn 0012b51c vram d8b812ae audio b2e4bbb6f8db85bf
+frame 310 ram 1a2f834e scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1713867 fn 0012b51c vram d8b812ae audio 6fedca43a835c561
+frame 320 ram d3c5d775 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1715237 fn 0012b51c vram d8b812ae audio 6f8953e0aa85ab6e
+frame 330 ram f3060d1b scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1716607 fn 0012b51c vram d8b812ae audio cccc34b28507209b
+frame 340 ram 84b1d428 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1717977 fn 0012b51c vram d8b812ae audio a9f64a33b21cacdc
+frame 350 ram dce63885 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1719347 fn 0012b51c vram d8b812ae audio a9c0d328ac77ef37
+frame 360 ram c530c6b2 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1720717 fn 0012b51c vram d8b812ae audio f31fcf49d1b2bf6c
+frame 370 ram d3c672e4 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1722087 fn 0012b51c vram d8b812ae audio 8b2ba02c17e5f8f0
+frame 380 ram 0e7ec123 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1723457 fn 0012b51c vram d8b812ae audio 8ab79392f2c2d5d2
+frame 390 ram 06c8d7c8 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1724827 fn 0012b51c vram d8b812ae audio f5ff75aaac3cd62b
+frame 400 ram 55771117 scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1726197 fn 0012b51c vram d8b812ae audio ae44bde847a21431
+frame 410 ram d494df2e scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1727567 fn 0012b51c vram d8b812ae audio 07a1c15329c5e5b7
+frame 420 ram 306076bd scratch 32f3da29 gte 98fab53f gp0words 38563 polys 0 rects 49 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1728937 fn 0012b51c vram d8b812ae audio a59fbe1c7e756de9
+frame 430 ram 6a19cbf5 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1731197 fn 0012b51c vram 8921b0e6 audio f5f70d41eebc6a45
+frame 440 ram c6ea1932 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1733657 fn 0012b51c vram 8921b0e6 audio 8df6da1fb2d7c24b
+frame 450 ram b876d9f4 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1736117 fn 0012b51c vram 8921b0e6 audio 00c3260cd1443d5f
+frame 451 ram c160d8bb scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1736363 fn 0012b51c vram 8921b0e6 audio 97a311554b725376
+frame 460 ram 97f10210 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1738577 fn 0012b51c vram 8921b0e6 audio b1765f297a5e5685
+frame 470 ram 21913b63 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1741037 fn 0012b51c vram 8921b0e6 audio bb07d078a88084d7
+frame 480 ram 7c79ca92 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1743497 fn 0012b51c vram 8921b0e6 audio 7fccc3b1f78e1593
+frame 490 ram 339e5378 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1745957 fn 0012b51c vram 8921b0e6 audio 66f68648a2c6a389
+frame 500 ram d621d23b scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1748417 fn 0012b51c vram 8921b0e6 audio c6713fde9b5602d6
+frame 510 ram 1ba93d74 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1750877 fn 0012b51c vram 8921b0e6 audio 44b1dc25a03dd111
+frame 520 ram 77eff316 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1753337 fn 0012b51c vram 8921b0e6 audio 21a63a791b00cb99
+frame 530 ram 920f6794 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1755797 fn 0012b51c vram 8921b0e6 audio 58682be88409053b
+frame 540 ram 4f2ca613 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1758257 fn 0012b51c vram 8921b0e6 audio 178dc7f08cbcc917
+frame 550 ram a0fd2cd0 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1760717 fn 0012b51c vram 8921b0e6 audio 977751e8280f14d4
+frame 560 ram 0e2990af scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1763177 fn 0012b51c vram 8921b0e6 audio 82db473113ae35db
+frame 570 ram e66075b9 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1765637 fn 0012b51c vram 8921b0e6 audio 4aec239b43d360c8
+frame 580 ram 4989050e scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1768097 fn 0012b51c vram 8921b0e6 audio 906c6763752e123e
+frame 590 ram aff1011b scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1770557 fn 0012b51c vram 8921b0e6 audio 270a319f35070332
+frame 600 ram 06f1b1f8 scratch 32f3da29 gte 98fab53f gp0words 38716 polys 0 rects 98 lines 0 fills 0 loads 1 otags 1 gteops 488591 ticks 1773017 fn 0012b51c vram 8921b0e6 audio 08945e47197c317d

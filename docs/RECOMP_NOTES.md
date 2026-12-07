@@ -490,4 +490,79 @@ it was, as the reference the port was checked against.
 ### Not verified
 - A person playing with a keyboard or gamepad (the window was never shown). A play-through of the whole forest
   level.
-- Audio: libspu/libsnd still write to logged register stand-ins, and the target is mute.
+- Audio: done in section 8.
+
+## 8. Sound: libspu natively, CD-DA (2026-12-07)
+
+Music is CD-DA (tracks 2-44, the game's own CD-audio driver of section 5). Sound effects go through libspu: the game's
+sound driver (0x800552E4-0x80056DA8) calls libspu's public functions. libsnd is not linked.
+
+### Which libspu functions reach the sound processor
+libspu has no driver table. It writes the processor's registers through a pointer kept in data (0x80069ADC, also
+0x80069AA8 for libcd's CD-mix set-up). An I/O profile run (`PS1_IOPROFILE=1`: register accesses counted by function)
+over 3,000 frames, through the menus into the forest, showed 12 functions reaching the SPU. A 13th, the DMA end
+callback, runs whenever a transfer ends. All 13 are answered natively (`port/natives.txt`). They were identified from
+their arguments and the registers they write:
+
+| Address | Role | Native |
+|---|---|---|
+| 0x8005F100 | `_spu_init` (flag): voices to the silent block at 0x1000, main and CD volume 0 | SpuInitHardware |
+| 0x8005F364 | the transfer by I/O (ram, bytes) at the transfer address | SpuWriteByIo |
+| 0x8005F59C | the transfer function (2 address, 1 write, 0 read, 3 go) | SpuTransfer |
+| 0x8005F4E4 | the DMA channel 4 end callback: transfer callback or event 0xF0000009/0x20 | SpuTransferEnd |
+| 0x8005F8AC | one register by index (a value, or an address >> 3) | SpuSetRegister |
+| 0x8005F8F8 | one register by index, an address rounded up to 8 (-1, -2: only converted) | SpuSetRegisterAddress |
+| 0x8005FF50 | `_SpuSetVoiceAttr` (attr, first, last, noWait) | SpuSetVoiceAttrRange |
+| 0x8005CC84 | SpuSetKey (on, voices) | SpuSetKey |
+| 0x8005CA4C | SpuGetKeyStatus (voice bit) | SpuGetKeyStatus |
+| 0x8005D0DC | SpuGetAllKeysStatus (24 bytes) | SpuGetAllKeysStatus |
+| 0x8005D220 | a voice's volume (voice, left, right) | SpuSetVoiceVolume |
+| 0x8005CC1C | a voice's pitch (voice, pitch) | SpuSetVoicePitch |
+| 0x8005D164 | the main volume (left, right) | SpuSetMasterVolume |
+
+- **Other functions.** The public functions around these stay lifted: SpuInit, SpuSetKeyOnWithAttr (0x8005CC50),
+  SpuSetVoiceAttr (0x8005FBB4), SpuWrite, SpuSetTransferStartAddr, the transfer mode and callback setters,
+  SpuIsTransferCompleted, SpuInitMalloc and the allocator.
+- **Shared variables.** The natives share three libspu variables with the lifted code (`options.libspu`):
+  - the transfer address, u16 in 8-byte units, at 0x80069AF4;
+  - the transfer callback, at 0x80069B14;
+  - the voices' sample notes, u16[24], at 0x80069B74.
+- **Key status.** The natives keep the key-on mask themselves. libspu's own mask at 0x80069B44 is read only by
+  functions that are now native; SpuInit clears it after `_spu_init`, which clears the natives' mask too.
+- **Deferred keys are ignored.** libspu's deferred-key mode is not used by the game. Its flag at 0x80069FA4 never
+  changes over a 3,000-frame run (`PS1_WATCH`). The buffer it would fill (0x800DA0A8) is used only by SpuSetKey and
+  `_spu_init`, both native: nothing in this build flushes it.
+- **CD mix.** libcd's CD-mix set-up (0x8005EA5C: main volume 0x3FFF if zero, CD volume 0x3FFF, the CD input on) is
+  reached only from CdReset, inside the native CdInit. The native CdInit does the same. The game calls SpuInit at
+  frame 5 and CdInit just after, so the CD input ends on at volume 0x3FFF.
+- **The end of a track goes through CdReadyCallback.** The game's music driver installs a ready callback
+  (0x80019664). On DataEnd (kind 4) it marks the track ended, and the driver plays it again. Before this, the
+  forest's track 27 ended at about frame 12,400 and stayed silent. CdReadyCallback (0x8005C468) is now native: libcd
+  keeps the callback and calls it with kind 1 on each play report and kind 4 at AutoPause or the end of the disc. With
+  it, Play comes again at frame 12,342. The callback is kept natively, so libcd's own variable in RAM no longer holds
+  it; that is the only change in the baselines' RAM digests from frame 150 on.
+
+### Checked
+- **No SPU register is reached** in the menu, level and 3,000-frame runs: the I/O profile lists none.
+- **Same game logic.** The level scenario's GTE operation count over 1,500 frames is the same as before sound
+  (3,156,973). The RAM digests and checkpoint counts change: libspu's busy waits on the processor are gone, and the
+  status bytes now come from real envelopes. Frame 1500's picture shows the same forest scene. The baselines were
+  refreshed, and each frame's record now carries the digest of its 735 samples.
+- **The sound, by numbers.** A 3,000-frame run written to a WAV file (scratch), measured without listening:
+  - no clipped samples;
+  - the title track and the forest's track 27 at the levels of the tracks themselves, halved by the 0x3FFF CD volume
+    (track 27 alone has an RMS of about 4,000; the level's mix has an RMS of about 2,000, with effects on top);
+  - the effects tonal, not noise: the energy of their sample-to-sample differences is 0.001 to 0.04 of their energy,
+    against about 2 for white noise.
+- **CD-DA needed the disc reader to read every track file of the .cue.** It used to read track 1's file only, and
+  returned nothing past it.
+- **Long runs.** Two 24,000-frame soaks (about 6 min 40 s of game time; random input, seeds 0 and 1): no fatal
+  error. Seed 0's WAV has no clipped samples. Its music stopped at about 210 s, before the end-of-track fix above;
+  the fix was checked on the frame of the second Play, not by a second soak.
+- **`tests/check_port.sh` stopped after the first scenario that differed** (`diff | head` under `pipefail`). Fixed.
+
+### Not verified
+- Heard by a person, or compared with a console. The CD volume (0x3FFF, about half scale) against the effects' level
+  is as libcd sets it, not measured.
+- Timing within a frame: a key on takes effect at the next VBlank's samples (up to 16.7 ms later than on the console).
+- Reverb (the game sets only its work area address), noise and pitch modulation: not used here, not played.

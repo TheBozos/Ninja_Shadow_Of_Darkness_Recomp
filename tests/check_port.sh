@@ -39,7 +39,7 @@ scenario() { # name frames baseline pad
     echo "$name: matches the baseline ($frames frames)"
   else
     echo "$name: differs from the baseline:"
-    diff "$base" "$out/sample.txt" | head -6
+    diff "$base" "$out/sample.txt" | head -6 || true
     fail=1
   fi
 }
