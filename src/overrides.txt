@@ -1,0 +1,11 @@
+# Guest functions answered natively by the spike runtime (address, name). The lifter routes every call and jump
+# to these through rt_call, where the runtime's override table answers them. Names are inferred from behaviour
+# (docs/RECOMP_NOTES.md sections 2 and 4), not from symbols.
+0x8005b100 CdInit
+0x8005c6dc CdControl
+0x8005c478 CdControlF
+0x8005c418 CdSync
+0x8005c438 CdReady
+0x8005bac8 CdRead
+0x8005bbd8 CdReadSync
+0x8005b2ac StartPAD
