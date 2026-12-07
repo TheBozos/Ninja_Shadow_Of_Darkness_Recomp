@@ -688,9 +688,14 @@ starts NINJA.EXE through LoadExec. `--no-intro` keeps the old start (NINJA.EXE d
 - `tests/check_port.sh` (with `--no-intro`): both baselines unchanged. The engine's tests pass, with a new movie test
   (`ps1_movie`: MDEC macroblocks of known pixels, an XA sector of known samples, CdMix and CdInit).
 - Re-lifting NINJA.EXE without `--namespace` gives byte-identical sources.
+- No frame dropped: each stream's end is logged with what it delivered. LOGO.FMV: 817 frames into the ring, 0
+  dropped, 510 audio sectors (the player stops at its 817th frame, before the file's last audio sectors). USA.FMV:
+  2,479 frames, 0 dropped, all 3,090 audio sectors.
+- Skipping, headless with `PS1_PAD`: Start held during LOGO.FMV (frames 400 to 410) ends it at frame 196 and skips
+  USA.FMV too (the player returns 2); Cross during USA.FMV (frames 2,500 to 2,510) ends it at frame 213. Both go on
+  to LoadExec and the front end module, with the same GTE operation count as the unskipped run.
 
 ### Not verified
 - Watched or heard by a person in a window; the checks above are PNGs, a WAV's levels and logs.
-- Dropped stream frames: the runtime does not report them.
-- Whether a button press skips a movie.
-- Sound and picture in sync, beyond both movies taking their real length.
+- Sound and picture in sync, beyond both movies taking their real length. Both come from the same sectors at the
+  drive's pace; the sound waits for 3,000 samples (79 ms) before it starts, which the picture does not.
