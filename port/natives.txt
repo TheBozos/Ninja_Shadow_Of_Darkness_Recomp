@@ -1,0 +1,27 @@
+# NINJA.EXE's library functions answered by BozoEngine's PS1 natives (address, name). The lift routes every call and
+# jump to these through the dispatcher (ps1_lift.py --externals); port/nsod_main.cpp binds the same addresses. Names
+# are inferred from the functions' behaviour (docs/RECOMP_NOTES.md sections 2 and 4), not from symbols.
+0x8005b100 CdInit
+0x8005c6dc CdControl
+0x8005c478 CdControlF
+0x8005c418 CdSync
+0x8005c438 CdReady
+0x8005bac8 CdRead
+0x8005bbd8 CdReadSync
+0x8005b2ac StartPAD
+0x8005ada4 VSync
+# libgpu's driver table (at 0x800684a8, reached through the pointer at 0x800684e8): its entries, by role
+0x800594cc GpuQueue
+0x800593a8 GpuControl
+0x800593cc GpuControlRead
+0x800593e4 GpuPacket
+0x8005942c GpuDrawList
+0x80059140 GpuStoreImage
+0x80058f10 GpuLoadImage
+0x80058c08 GpuClearList
+0x80059478 GpuInfo
+0x80059a68 GpuReset
+0x80059bb4 GpuSync
+0x800597a8 GpuRunQueue
+0x80058bf0 GpuStatus
+0x80058cec GpuClear

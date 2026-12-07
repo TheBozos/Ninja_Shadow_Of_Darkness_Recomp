@@ -1,0 +1,106 @@
+// Ninja: Shadow of Darkness (SLUS-00435) on BozoEngine's PS1 target (docs/ps1-target.md in BozoEngine).
+//
+// NINJA.EXE and its level modules are lifted from the player's disc at build time (tools/build_port.sh, into a
+// scratch folder: never into this repository). This file binds the game's library functions to the engine's natives
+// (the same addresses as port/natives.txt, which the lift routes through the dispatcher) and runs the game, headless
+// or in the window.
+//
+//   nsod <game .cue> [--window] [--hidden] [--out DIR] [--frames N]
+//     --window   in BozoEngine's window (built with NSOD_WINDOW); otherwise headless
+//     --hidden   the window never shown (a test run)
+//     --out DIR  the log and per-frame records (a scratch folder)
+//     --frames N stop after N VBlanks
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+#include "bozo/ps1/ps1.h"
+#ifdef NSOD_WINDOW
+#include "bozo/ps1/window.h"
+#endif
+
+extern const FuncEntry game_table[];
+extern const unsigned game_table_size;
+extern const uint32_t game_routed[];
+extern const unsigned game_routed_size;
+
+namespace
+{
+    void bindNatives()
+    {
+        using namespace bozo::ps1;
+        bind(0x8005b100, native::CdInit, "CdInit");
+        bind(0x8005c6dc, native::CdControl, "CdControl");
+        bind(0x8005c478, native::CdControlF, "CdControlF");
+        bind(0x8005c418, native::CdSync, "CdSync");
+        bind(0x8005c438, native::CdReady, "CdReady");
+        bind(0x8005bac8, native::CdRead, "CdRead");
+        bind(0x8005bbd8, native::CdReadSync, "CdReadSync");
+        bind(0x8005b2ac, native::StartPAD, "StartPAD");
+        bind(0x8005ada4, native::VSync, "VSync");
+        // libgpu's driver table (0x800684a8): libgpu's public functions stay lifted, what they ask of the GPU is native
+        bind(0x800594cc, native::GpuQueue, "GpuQueue");
+        bind(0x800593a8, native::GpuControl, "GpuControl");
+        bind(0x800593cc, native::GpuControlRead, "GpuControlRead");
+        bind(0x800593e4, native::GpuPacket, "GpuPacket");
+        bind(0x8005942c, native::GpuDrawList, "GpuDrawList");
+        bind(0x80059140, native::GpuStoreImage, "GpuStoreImage");
+        bind(0x80058f10, native::GpuLoadImage, "GpuLoadImage");
+        bind(0x80058c08, native::GpuClearList, "GpuClearList");
+        bind(0x80059478, native::GpuInfo, "GpuInfo");
+        bind(0x80059a68, native::GpuReset, "GpuReset");
+        bind(0x80059bb4, native::GpuSync, "GpuSync");
+        bind(0x800597a8, native::GpuRunQueue, "GpuRunQueue");
+        bind(0x80058bf0, native::GpuStatus, "GpuStatus");
+        bind(0x80058cec, native::GpuClear, "GpuClear");
+    }
+}
+
+int main(int argc, char **argv)
+{
+    bozo::ps1::Options options;
+    options.exe = "NINJA.EXE";
+    options.stack = 0x801FFFF0u; // SYSTEM.CNF's STACK
+    bool window = false, hidden = false;
+    for (int i = 1; i < argc; ++i)
+    {
+        const std::string a = argv[i];
+        if (a == "--window") window = true;
+        else if (a == "--hidden") hidden = true;
+        else if (a == "--out" && i + 1 < argc) options.outDir = argv[++i];
+        else if (a == "--frames" && i + 1 < argc) options.frameLimit = (uint32_t)std::strtoul(argv[++i], nullptr, 10);
+        else if (options.cue.empty() && a[0] != '-') options.cue = a;
+        else
+        {
+            std::fprintf(stderr, "unknown argument %s\n", a.c_str());
+            return 2;
+        }
+    }
+    if (options.cue.empty())
+    {
+        std::fprintf(stderr, "usage: nsod <game .cue> [--window] [--hidden] [--out DIR] [--frames N]\n");
+        return 2;
+    }
+    bindNatives();
+    bozo::ps1::Program program;
+    program.table = game_table;
+    program.count = game_table_size;
+    program.routed = game_routed;
+    program.routedCount = game_routed_size;
+    if (window)
+    {
+#ifdef NSOD_WINDOW
+        bozo::ps1::WindowRun run;
+        run.title = "Ninja: Shadow of Darkness";
+        run.hidden = hidden;
+        run.quitAfterFrames = options.frameLimit;
+        return bozo::ps1::runWindowed(program, options, run);
+#else
+        (void)hidden;
+        std::fprintf(stderr, "this build has no window (configure with -DNSOD_WINDOW=ON)\n");
+        return 2;
+#endif
+    }
+    return bozo::ps1::run(program, options);
+}
