@@ -436,7 +436,7 @@ it was, as the reference the port was checked against.
   `FETCHCONTENT_SOURCE_DIR_IMGUI`, or the network).
 - `nsod <cue> [--window] [--soft-picture] [--mute] [--wav FILE] [--out DIR] [--frames N]`:
   - headless, the same per-frame records and `PS1_*` debug switches as the spike (`PS1_PAD`, `PS1_PNG`,
-    `PS1_WATCH`, `PS1_BREAK`, `PS1_IOTRACE`);
+    `PS1_WATCH`, `PS1_BREAK`, `PS1_IOTRACE`, `PS1_POKE`, `PS1_SCENEDUMP`);
   - in the window, the pad comes from the PC's keyboard or gamepad through BozoEngine's bindings.
 - `tests/check_port.sh` checks the menu and level scenarios against `tests/port_baseline_*.txt`, and that no GPU
   register is reached.
@@ -595,5 +595,48 @@ drawn into the displayed buffer as a renderer draw, with its texture page decode
 ### Not verified
 - Played by a person in the GL picture; frame rate with it (the runs were paced, not timed).
 - What causes the 130 folds (which uploads or copies, in which scenes).
-- Scenes past the forest level's start, movies (24-bit: the soft picture), and render scales other than the default.
+- Scenes past the forest level's start by eye (section 10 replays every level by script), movies (24-bit: the
+  soft picture), and render scales other than the default.
 - Not reproduced: the mask bit, dithering, sub-pixel vertex positions.
+
+## 10. Every level, the movies, the bosses (2026-12-07)
+
+### Starting any level
+NINJA.EXE keeps a table of 19 levels at 0x80060944 (72-byte entries, the name pointer first): 0 forest,
+1 cemetary, 2 monesext, 3 monesint, 4 hell1, 5 catacomb, 6 cloud1, 7 cloud2, 8 beach, 9 hell2, 10 mountain,
+11 mount2, 12 icywild, 13 tunnel, 14 cave, 15 hell3, 16 endseq, 17 shop, 18 front. The main loop (0x8001A4E0)
+keeps the current level at 0x8006BA44 and loads it through 0x8001D6D0 / 0x8001D75C (its WAD and module). When a
+level ends, the next one is: after the front end, the start level (0x8006BA30); after the shop, the level after
+the one that led to it; after levels 0, 1, 2, 4, 5, 6, 7, 8, 11 and 12, the shop; otherwise the next level.
+
+The front end's module (delfront, loaded at 0x00128380) has its own start level at 0x801345BC: New Game clears it,
+and at frame 787 it is copied to 0x8006BA30. BozoEngine's `PS1_POKE="780:801345bc=N"` (a RAM word written at a
+VBlank, debugging only) writes it in between, so a new game starts at level N. `tests/level_sweep.sh` does this
+for every level, headless, with the menu pad script of `tests/check_port.sh`.
+
+### Checked
+- **All 18 levels run.** 3,000 frames each, headless: each loads its module and runs to the end, exit code 0, no
+  fatal error, no GPU register reached. The only I/O accesses are the boot's (frames 5 and 6), the same in every
+  run; the only libspu note is the reverb area's. The tunnel moves on to the cave by itself.
+- **Bosses reached**: PNGs at frames 1,100, 1,600 and 3,000 show the hell1 dragon, the hell2 monster and the hell3
+  arena, the shop, and the end sequence's credits. Not fought: the pad script only gets through the menus.
+- **The GL picture on every level.** A dump of each level's draws (`PS1_SCENEDUMP`) replayed at 1x by a scratch
+  script with GL's rules, against the soft picture of the same frame: 0 to 2.5 % of pixels off by more than 24 at
+  frames 1,600 and 3,000 (most under 1 %). Two recorder bugs found and fixed in BozoEngine on the way: a 583-pixel
+  additive quad the hardware skips (512 high or more) was drawn over hell2 (32 % off before); and GL samples a
+  pixel at its centre where the hardware samples its integer point, which shifted texels by half a pixel (cemetary
+  17.5 % off before, 1.7 % after). The rest: slanted edges, and the soft rasteriser's 5-bit blending.
+- Headless baselines unchanged (the recorder is off there).
+
+### The movies
+The disc's `FMV/LOGO.FMV` and `FMV/USA.FMV` (STR video with XA audio) and the language menu belong to the boot
+program, `SLUS_004.35`. It starts NINJA.EXE through the BIOS LoadExec (A0:51, its stub at 0x80013234, one caller,
+0x80010F7C). The port starts NINJA.EXE directly, so it skips both movies and the language menu. Showing them needs
+the boot program lifted as a second program, libpress (MDEC) and XA answered natively, the 24-bit display, and
+LoadExec as a switch between the two programs: a task of its own.
+
+### Not verified
+- Levels played through, bosses fought, a level's end reached by play (the transitions above are read from the
+  code, and seen only for the tunnel).
+- The GL picture in a window past the forest level, by eye; the replay is a script, not the renderer.
+- Whether the end sequence leads back to the front end.
