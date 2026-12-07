@@ -702,7 +702,8 @@ starts NINJA.EXE through LoadExec. `--no-intro` keeps the old start (NINJA.EXE d
 
 ## 12. Widescreen, the video settings, cheats and Exit to desktop (2026-12-07)
 
-The options of BozoEngine's PS2 ports, in the settings window (F2) and in the game's own pause menu.
+The options of BozoEngine's PS2 ports, in the settings window (F2), in the game's own pause menu and in the front
+end's OPTIONS menu.
 
 ### Widescreen (BozoEngine `docs/ps1-target.md`, "Widescreen")
 - NINJA.EXE uses one reversed ordering table of 2,560 entries a frame. It is cleared with ClearOTagR; OT[0] is at
@@ -748,6 +749,41 @@ The options of BozoEngine's PS2 ports, in the settings window (F2) and in the ga
 - The settings window (F2) has the Video tab (the engine's), a Cheats tab and a Game tab (Exit to desktop, with a
   question first).
 
+### The front end's OPTIONS menu
+- It is the function at offset 0x3FF8 of the front end's module (delfront), called directly each frame by the
+  module's main function (offset 0xE80). One function does the whole menu.
+- Its state is at module + 0xBA34: 0 closed, 1 sliding in, 2 open, 3 sliding out, 4 gone. The panel's x is at
+  + 0xC248 and its speed at + 0xC258, both 16.16.
+  - Sliding in: the speed is raised by 0x18000 a frame, but never above -0x40000. At x < 0 the menu is open.
+  - Sliding out: the speed falls by 0x18000 a frame. Past -320, the menu goes on to one of three places:
+    - the title menu, when Triangle started the slide (+ 0xBA24);
+    - SCREEN ADJUST, for row 2;
+    - CONTROLS, for row 3 (it calls module + 0x5F68).
+- It draws, offset by the panel's x:
+  - the title's panel through module + 0x1B70(x, y, w, h), and OPTIONS (module + 0xAA5C, by language) through
+    0x80051A9C;
+  - the box, at y 0x7C, 0x68 tall;
+  - four rows at y 0x80, 0x90, 0xA0, 0xB0: the two volumes (formats 0x80060724 and 0x80060738), then SCREEN ADJUST
+    and CONTROLS (module + 0xAC8C, + 0xACA0);
+  - the hints at y 0xD0: buttons through 0x80051C70, and SELECT, BACK and MOVE. Each language has its own x, and
+    three languages use the small font (0x800180A0).
+- Colours: rows 0x606060, the selected row the pause's pulse, the title 0x323280.
+- The pad (module + 0xB0D4, held) is read only when the menu is open and in place:
+  - Cross or Start sets + 0xB660, and the row acts on its release:
+    - the effects' volume: the next one, its level set, the effect playing stopped (0x80056894);
+    - the music's volume: 0x80019CE0 with the level from 0x80067878, then 0x80019574;
+    - rows 2 and 3 slide out.
+  - Triangle slides out to the title menu.
+  - Up and Down move once per press (+ 0xB080). The row is at + 0xB674.
+  - Sounds: 0x40 to move, 0x41 to act, 0x3F to go back.
+- The port routes offset 0x3FF8 through the dispatcher (`port/natives_modules.txt`, `tools/nsod_lift_modules.py`;
+  BozoEngine's `bindModule`). `frontOptions` in `port/nsod_menu.cpp` does the same steps, with these changes:
+  - VIDEO, CHEATS and EXIT TO DESKTOP come after CONTROLS;
+  - the box is grown upwards to hold seven rows (y 0x4C, 0x98 tall; rows from y 0x50), so it ends where the game's
+    does, above the hints;
+  - those three rows open the pause menu's pages in the same box. A page belongs to the menu that opened it.
+  - Triangle, Circle or Cross closing a page does not act again in the rows: the rows wait for the button's release.
+
 ### Checked
 - Culling, hidden muted window runs: levels 1, 3, 8 and 12 at frame 1650, 16:9 against 4:3 (PNGs). No geometry is
   missing at the widened sides.
@@ -763,10 +799,21 @@ The options of BozoEngine's PS2 ports, in the settings window (F2) and in the ga
   HUD shows 9, 9 and 9 and a full bar.
 - The pause menu at 16:9 in a hidden window: centred, the HUD at the edges.
 - `tests/check_port.sh`: both baselines unchanged. The engine's 79 tests pass.
+- The front end's OPTIONS menu, headless with `PS1_PAD` (PNGs):
+  - the seven rows and the hints;
+  - the VIDEO page, with widescreen turned on then off;
+  - the CHEATS page, with a cheat turned on;
+  - Triangle and Circle closing a page, which leaves the OPTIONS rows open;
+  - EXIT TO DESKTOP: NO returns to the rows, and YES stops the run with code 0;
+  - the game's own rows unchanged: the effects' volume changes, and SCREEN ADJUST and CONTROLS open and come back
+    to OPTIONS.
+- After the front end's menu: `tests/check_port.sh` unchanged, and the engine's tests pass (80, with the module
+  test).
 
 ### Not verified
-- The front end's OPTIONS menu (in the relocated delfront module) has no VIDEO, CHEATS or EXIT row yet. In the front
-  end, the settings window (F2) is the way.
+- The front end's OPTIONS menu at 16:9 and in a visible window.
+- Languages: the game's own rows follow the game's language, but VIDEO, CHEATS, EXIT TO DESKTOP and the pages' rows
+  are in English in every language (in the pause menu too).
 - Seen by a person in a visible window: the Cheats and Game tabs, the VIDEO page changing the window's settings
   through video.ini, and the pause menu at other resolutions.
 - Cheats over a whole level played by a person: a death with infinite lives, health raised during a boss.

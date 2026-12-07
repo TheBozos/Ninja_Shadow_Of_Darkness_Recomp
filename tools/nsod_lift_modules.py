@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Lift the level code modules of Ninja: Shadow of Darkness with BozoEngine's PS1 module lifter.
 
-  python nsod_lift_modules.py <wadmods dir> <out dir> <BozoEngine dir>
+  python nsod_lift_modules.py <wadmods dir> <out dir> <BozoEngine dir> [<module natives>]
 
 Each WADS/*.WAD holds a level's code: `<level>.bin` (linked at 0) and `<level>.rel`, this game's own relocation list
 (nsod_disc.py wadmods extracts both, outside the repository). The game relocates the module wherever its allocator
 put the WAD (NINJA.EXE 0x80019FB0) and calls it at offset 0. relocations() reads the list as the game's relocator
 does (docs/RECOMP_NOTES.md section 2) and hands it to tools/ps1/ps1_lift_module.py, which lifts the module against
-its base and writes <level>.calls (its calls into NINJA.EXE) for the executable's lift.
+its base and writes <level>.calls (its calls into NINJA.EXE) for the executable's lift. The optional list of module
+natives (port/natives_modules.txt: module, offset, name) names the module functions the port answers: the lift routes
+calls to them through the dispatcher.
 """
 import glob
 import os
@@ -57,6 +59,12 @@ def relocations(binary, rel):
 
 def main():
     mods, out, engine = sys.argv[1:4]
+    natives = {}
+    if len(sys.argv) > 4:
+        for line in open(sys.argv[4]):
+            f = line.split("#")[0].split()
+            if len(f) >= 2:
+                natives.setdefault(f[0], set()).add(int(f[1], 16))
     sys.path.insert(0, os.path.join(engine, "tools", "ps1"))
     from ps1_lift_module import ModuleLifter
     os.makedirs(out, exist_ok=True)
@@ -64,7 +72,7 @@ def main():
         name = os.path.splitext(os.path.basename(b))[0]
         binary = open(b, "rb").read()
         reloc = relocations(binary + bytes(-len(binary) % 4), open(b[:-4] + ".rel", "rb").read())
-        ModuleLifter(name, binary, reloc).run(out)
+        ModuleLifter(name, binary, reloc, externals=natives.get(name, ())).run(out)
 
 
 if __name__ == "__main__":

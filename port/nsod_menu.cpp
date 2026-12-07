@@ -10,6 +10,12 @@
 // the box grown to hold them (the quit question's too). Cross on one of them opens its page in the same box: Up/Down,
 // Left/Right or Cross to change a value, Triangle or Circle (or BACK) to return. While a page is open the game reads
 // neither Start nor Cross.
+//
+// The front end's OPTIONS menu is the function at offset 0x3FF8 of its code module (delfront), called each frame
+// while the front end runs; tools/nsod_lift_modules.py routes it through the dispatcher (port/natives_modules.txt).
+// It slides in, takes the pad, slides out towards SCREEN ADJUST, CONTROLS or the title menu. frontOptions() is that
+// function, the same steps, with VIDEO, CHEATS and EXIT TO DESKTOP after CONTROLS and the box grown upwards to hold
+// seven rows; the pages are the pause menu's.
 #include "nsod_menu.h"
 
 #include "bozo/ps1/ps1.h"
@@ -58,6 +64,30 @@ namespace nsod
         constexpr uint32_t kNormal = 0x804050, kQuestion = 0x504080;
         constexpr int kGameRows = 4; // RETURN TO GAME, SFX VOLUME, MUSIC VOLUME, QUIT GAME
 
+        // The front end's OPTIONS menu: delfront's variables and functions (offsets from the module's base)
+        constexpr uint32_t kFeState = 0xBA34;   // 0 closed, 1 sliding in, 2 open, 3 sliding out, 4 gone
+        constexpr uint32_t kFeX = 0xC248;       // the panel's x, 16.16
+        constexpr uint32_t kFeSpeed = 0xC258;   // its speed, 16.16
+        constexpr uint32_t kFeCursor = 0xB674;  // the row
+        constexpr uint32_t kFePad = 0xB0D4;     // the buttons held
+        constexpr uint32_t kFeLock = 0xB080;    // Up / Down held since the cursor moved
+        constexpr uint32_t kFeCross = 0xB660;   // Cross or Start held: the row acts on its release
+        constexpr uint32_t kFeBack = 0xBA24;    // sliding out towards the title menu
+        constexpr uint32_t kFeVoice = 0xADB8;   // the effect playing (stopped when the effects' volume changes)
+        constexpr uint32_t kFeBox = 0x1B70, kFeControls = 0x5F68;
+        // its strings, a table by language each
+        constexpr uint32_t kFeTitle = 0xAA5C, kFeScreenAdjust = 0xAC8C, kFeControlsName = 0xACA0;
+        constexpr uint32_t kFeSelect = 0xAA70, kFeBackName = 0xAA98, kFeMove = 0xAAD4;
+        // NINJA.EXE's: the two volume rows' formats, the music's levels; its functions
+        constexpr uint32_t kFeSfxFormat = 0x80060724, kFeMusicFormat = 0x80060738, kMusicLevels = 0x80067878;
+        constexpr uint32_t kStopVoice = 0x80056894, kSetMusicLevel = 0x80019CE0, kApplyMusic = 0x80019574;
+        constexpr uint32_t kButton = 0x80051C70;
+        constexpr uint32_t kFeNormal = 0x606060, kFeTitleColour = 0x323280, kFeHint = 0x206020;
+        constexpr uint32_t kActButtons = kCross | kStart | kTriangle | kCircle;
+        constexpr int kFeRows = 7;              // SFX, MUSIC, SCREEN ADJUST, CONTROLS, VIDEO, CHEATS, EXIT TO DESKTOP
+        constexpr uint32_t kFeFirstY = 0x50;    // the game's four rows start at 0x80: three rows higher
+        constexpr uint32_t kFeBoxY = 0x4C, kFeBoxH = 0x98; // the game's: 0x7C, 0x68 (both end at 0xE4)
+
         std::mutex g_hostMutex;
         MenuHost g_host;
         std::atomic<bool> g_quit{false};
@@ -73,6 +103,9 @@ namespace nsod
         Page g_page = Page::None;
         int g_row = 0;
         uint32_t g_before = 0; // the buttons at the last turn, unmasked
+        uint32_t g_feBefore = 0; // the front end's
+        bool g_pageFront = false; // the page open is the front end's
+        bool g_feWait = false;   // a page closed with Cross: the OPTIONS rows wait for its release
 
         // NINJA.EXE is the program running (the boot program has none of its strings)
         bool ninjaRunning() { return rd32(0x8006A53C) == 0x55544552u; } // "RETU"
@@ -161,6 +194,7 @@ namespace nsod
             if (g_page == Page::Cheats) return cheatRows();
             return {};
         }
+        std::vector<std::string> pageRows();
         // The text of each row shown (the game's form: "NAME (VALUE)")
         std::vector<std::string> shownRows()
         {
@@ -186,6 +220,12 @@ namespace nsod
                 rows.push_back("EXIT TO DESKTOP");
                 return rows;
             }
+            return pageRows();
+        }
+        // A page's rows: its choices, then BACK; or the exit question, YES and NO
+        std::vector<std::string> pageRows()
+        {
+            std::vector<std::string> rows;
             if (g_page == Page::Exit)
             {
                 rows.push_back("EXIT TO DESKTOP?");
@@ -200,6 +240,78 @@ namespace nsod
             }
             rows.push_back("BACK");
             return rows;
+        }
+
+        // ---- A page open (VIDEO, CHEATS, EXIT TO DESKTOP), in the pause or the front end ----
+        struct Sounds
+        {
+            uint32_t move, change, back;
+        };
+        // One turn of a page: Up/Down move, Left/Right or Cross change, Triangle, Circle or BACK return (on a button's
+        // press, `before` the buttons at the turn before). Returns whether the page closed.
+        bool pageInput(Ctx *c, uint32_t held, uint32_t before, Sounds sound)
+        {
+            auto fresh = [&](uint32_t b) { return (held & b) && !(before & b); };
+            const std::vector<MenuChoice> choices = pageChoices();
+            const int first = g_page == Page::Exit ? 1 : 0;
+            const int last = g_page == Page::Exit ? 2 : (int)choices.size();
+            if (fresh(kDown) && g_row < last) ++g_row, call(c, kSound, {sound.move});
+            if (fresh(kUp) && g_row > first) --g_row, call(c, kSound, {sound.move});
+            bool close = fresh(kTriangle) || fresh(kCircle);
+            if (g_page == Page::Exit)
+            {
+                if (fresh(kCross))
+                {
+                    if (g_row == 1) g_quit.store(true);
+                    close = true;
+                }
+            }
+            else if (g_row == (int)choices.size())
+                close = close || fresh(kCross);
+            else
+            {
+                const MenuChoice &m = choices[g_row];
+                const int n = (int)m.values.size();
+                int v = m.current;
+                if (fresh(kLeft)) v = v > 0 ? v - 1 : v;
+                if (fresh(kRight)) v = v < n - 1 ? v + 1 : v;
+                if (fresh(kCross)) v = (v + 1) % (n > 0 ? n : 1);
+                if (v != m.current && n > 0)
+                {
+                    if (g_page == Page::Video)
+                        setVideo(g_row, v);
+                    else
+                        setCheat(g_row, v);
+                    call(c, kSound, {sound.change});
+                }
+            }
+            if (close)
+            {
+                g_page = Page::None;
+                call(c, kSound, {sound.back});
+            }
+            return close;
+        }
+        // A page belongs to the menu that opened it: the pause's or the front end's
+        void claimPage(bool front)
+        {
+            if (g_page != Page::None && g_pageFront != front) g_page = Page::None;
+        }
+        void openPage(int row, bool front) // row 0 VIDEO, 1 CHEATS, 2 EXIT TO DESKTOP
+        {
+            g_pageFront = front;
+            g_page = row == 0 ? Page::Video : row == 1 ? Page::Cheats : Page::Exit;
+            g_row = g_page == Page::Exit ? 2 : 0; // NO, as the game's question
+        }
+
+        // The selected row's colour: the pulse one step on (the game's way, in both menus)
+        uint32_t pulseColour()
+        {
+            uint32_t pulse = rd32(kPulse) + 1;
+            uint32_t step = pulse >> 1;
+            if (step >= 8) pulse = 1, step = 0;
+            wr32(kPulse, pulse);
+            return rd32(kPulseColours + 4u * step) & 0xFFFFFF;
         }
 
         // ---- 0x8001C21C: the box, as tall as the port's longest list of rows (the paused picture under it is not
@@ -252,12 +364,8 @@ namespace nsod
             std::memcpy(regs, c->r, sizeof regs);
             const uint32_t hi = c->hi, lo = c->lo;
 
-            uint32_t pulse = rd32(kPulse) + 1;
-            uint32_t step = pulse >> 1;
-            if (step >= 8) pulse = 1, step = 0;
-            wr32(kPulse, pulse);
-            const uint32_t lit = rd32(kPulseColours + 4u * step) & 0xFFFFFF;
-
+            claimPage(false);
+            const uint32_t lit = pulseColour();
             const std::vector<std::string> rows = shownRows();
             const int selected = g_page == Page::None ? (int)rd32(kCursor) : g_row;
             for (size_t r = 0; r < rows.size(); ++r)
@@ -291,6 +399,7 @@ namespace nsod
             const uint32_t held = rd32(kPad), before = rd32(kPadBefore);
             auto pressed = [&](uint32_t b) { return (held & b) && !(before & b); };
             auto fresh = [&](uint32_t b) { return (held & b) && !(g_before & b); }; // the port's own edge
+            claimPage(false);
 
             if (g_page == Page::None)
             {
@@ -317,55 +426,194 @@ namespace nsod
                 }
                 if (rows && cursor >= kGameRows && fresh(kCross))
                 {
-                    g_page = cursor == kGameRows ? Page::Video : cursor == kGameRows + 1 ? Page::Cheats : Page::Exit;
-                    g_row = g_page == Page::Exit ? 2 : 0; // NO, as the game's question
+                    openPage(cursor - kGameRows, false);
                     call(c, kSound, {2});
                 }
             }
             else
             {
-                const std::vector<MenuChoice> choices = pageChoices();
-                const int first = g_page == Page::Exit ? 1 : 0;
-                const int last = g_page == Page::Exit ? 2 : (int)choices.size();
-                if (fresh(kDown) && g_row < last) ++g_row, call(c, kSound, {38});
-                if (fresh(kUp) && g_row > first) --g_row, call(c, kSound, {38});
-                bool close = fresh(kTriangle) || fresh(kCircle);
-                if (g_page == Page::Exit)
-                {
-                    if (fresh(kCross))
-                    {
-                        if (g_row == 1) g_quit.store(true);
-                        close = true;
-                    }
-                }
-                else if (g_row == (int)choices.size())
-                    close = close || fresh(kCross);
-                else
-                {
-                    const MenuChoice &m = choices[g_row];
-                    const int n = (int)m.values.size();
-                    int v = m.current;
-                    if (fresh(kLeft)) v = v > 0 ? v - 1 : v;
-                    if (fresh(kRight)) v = v < n - 1 ? v + 1 : v;
-                    if (fresh(kCross)) v = (v + 1) % (n > 0 ? n : 1);
-                    if (v != m.current && n > 0)
-                    {
-                        if (g_page == Page::Video)
-                            setVideo(g_row, v);
-                        else
-                            setCheat(g_row, v);
-                        call(c, kSound, {2});
-                    }
-                }
-                if (close)
-                {
-                    g_page = Page::None;
-                    call(c, kSound, {38});
-                }
+                pageInput(c, held, g_before, {38, 2, 38});
                 wr32(kPad, held & ~(kStart | kCross)); // the pause stays, its own rows untouched
             }
             g_before = held;
 
+            std::memcpy(c->r, regs, sizeof regs);
+            c->hi = hi;
+            c->lo = lo;
+        }
+
+        // ---- delfront + 0x3FF8: the front end's OPTIONS menu, one frame ----
+        // The hints under the box, as the game draws them for each language: its buttons (Cross, Triangle, Up, Down)
+        // and SELECT, BACK, MOVE, x from the panel's; three languages in the small font
+        struct Hints
+        {
+            int16_t button[4];
+            int16_t text[3];
+            bool small;
+        };
+        constexpr Hints kHints[5] = {{{0x14, 0x86, 0xE2, 0xEE}, {0x24, 0x96, 0xFE}, false},
+                                     {{0x14, 0x7C, 0xD8, 0xE4}, {0x24, 0x8C, 0xF4}, false},
+                                     {{0x14, 0x7C, 0xE4, 0xF0}, {0x24, 0x8C, 0x100}, true},
+                                     {{0x14, 0x74, 0xC8, 0xD4}, {0x24, 0x84, 0xE4}, true},
+                                     {{0x14, 0x72, 0xD4, 0xDF}, {0x24, 0x82, 0xF0}, true}};
+
+        std::string volumeRow(uint32_t formats, uint32_t volumeAt, uint32_t language)
+        {
+            const std::string format = guestString(rd32(formats + 4u * language));
+            const size_t at = format.find("%s");
+            if (at == std::string::npos) return format;
+            return format.substr(0, at) + guestString(rd32(kVolumeNames + 4u * (language * 3u + rd32(volumeAt)))) +
+                   format.substr(at + 2);
+        }
+
+        void frontOptions(Ctx *c)
+        {
+            uint32_t regs[32];
+            std::memcpy(regs, c->r, sizeof regs);
+            const uint32_t hi = c->hi, lo = c->lo;
+            const uint32_t mb = bozo::ps1::moduleBase("delfront");
+            const uint32_t held = mb ? rd32(mb + kFePad) : 0;
+            const uint32_t lit = pulseColour();
+            const int32_t state = mb ? (int32_t)rd32(mb + kFeState) : 0;
+            if (state > 0)
+            {
+                claimPage(true);
+                // the panel sliding in from the right, or out to the left
+                if (state == 1)
+                {
+                    g_page = Page::None;
+                    g_feWait = false;
+                    const int32_t x = (int32_t)rd32(mb + kFeX) + (int32_t)rd32(mb + kFeSpeed);
+                    const int32_t speed = std::min<int32_t>((int32_t)rd32(mb + kFeSpeed) + 0x18000, -0x40000);
+                    wr32(mb + kFeSpeed, (uint32_t)speed);
+                    wr32(mb + kFeX, (uint32_t)x);
+                    if (x < 0) wr32(mb + kFeX, 0), wr32(mb + kFeState, 2);
+                }
+                if (rd32(mb + kFeState) == 3)
+                {
+                    const int32_t x = (int32_t)rd32(mb + kFeX) + (int32_t)rd32(mb + kFeSpeed);
+                    wr32(mb + kFeSpeed, rd32(mb + kFeSpeed) - 0x18000);
+                    wr32(mb + kFeX, (uint32_t)x);
+                    if (x < -0x1400000) // out of sight: on to the title menu, SCREEN ADJUST or CONTROLS
+                    {
+                        wr32(mb + kFeX, (uint32_t)-0x1400000);
+                        wr32(mb + kFeState, 4);
+                        const uint32_t row = rd32(mb + kFeCursor);
+                        if (rd32(mb + kFeBack))
+                        {
+                            wr32(mb + 0xB0A0, 0x1400000), wr32(mb + 0xB084, 1), wr32(mb + 0xB0CC, 0xFFE20000);
+                            wr32(mb + kFeBack, 0);
+                        }
+                        else if (row == 2)
+                            wr32(mb + 0xC244, 0x1400000), wr32(mb + 0xBA2C, 1), wr32(mb + 0xC250, 0xFFE20000);
+                        else if (row == 3)
+                        {
+                            wr32(mb + 0xC254, 0x1400000), wr32(mb + 0xC240, 1), wr32(mb + 0xC260, 0xFFE20000);
+                            wr32(mb + 0xB678, 0);
+                            call(c, mb + kFeControls, {});
+                        }
+                    }
+                }
+
+                // the picture: the title's panel and OPTIONS, the box, the rows, the hints
+                const uint32_t x = (uint32_t)(int32_t)(int16_t)(rd32(mb + kFeX) >> 16);
+                const uint32_t language = rd32(kLanguage);
+                call(c, mb + kFeBox, {x + 0x68, 0x10, 0x70, 0x18});
+                call(c, kDrawTitle, {rd32(mb + kFeTitle + 4u * language), x + 0xA0, 0x14, kFeTitleColour, 0x10100});
+                call(c, mb + kFeBox, {x + 0x10, kFeBoxY, 0x120, kFeBoxH});
+                std::vector<std::string> rows;
+                int selected = g_row;
+                if (g_page == Page::None)
+                {
+                    rows = {volumeRow(kFeSfxFormat, kSfxVolume, language), volumeRow(kFeMusicFormat, kMusicVolume, language),
+                            guestString(rd32(mb + kFeScreenAdjust + 4u * language)),
+                            guestString(rd32(mb + kFeControlsName + 4u * language)), "VIDEO", "CHEATS", "EXIT TO DESKTOP"};
+                    selected = (int)rd32(mb + kFeCursor);
+                }
+                else
+                    rows = pageRows();
+                for (size_t r = 0; r < rows.size(); ++r)
+                {
+                    putText(rows[r]);
+                    const uint32_t colour = g_page == Page::Exit && r == 0 ? kFeTitleColour : (int)r == selected ? lit : kFeNormal;
+                    call(c, kDrawTitle, {kText, x + 0xA0, kFeFirstY + 0x10u * (uint32_t)r, colour, 0x10100});
+                }
+                const Hints &h = kHints[language < 5 ? language : 0];
+                const uint32_t buttons[4] = {0, 3, 8, 9}, names[3] = {kFeSelect, kFeBackName, kFeMove};
+                for (int k = 0; k < 4; ++k)
+                    call(c, kButton, {x + (uint32_t)h.button[k], 0xD1, buttons[k]});
+                for (int k = 0; k < 3; ++k)
+                    call(c, h.small ? kDrawText : kDrawTitle,
+                         {rd32(mb + names[k] + 4u * language), x + (uint32_t)h.text[k], h.small ? 0xD4u : 0xD0u, kFeHint, 0x100});
+
+                // the pad, once the panel is in place
+                if (rd32(mb + kFeX) == 0 && rd32(mb + kFeState) == 2)
+                {
+                    if (g_page != Page::None)
+                    {
+                        if (pageInput(c, held, g_feBefore, {0x40, 0x41, 0x3F})) g_feWait = (held & kActButtons) != 0;
+                    }
+                    else
+                    {
+                        // Cross or Start: the row acts when it is let go (as the game's). After a page, the button
+                        // that closed it acts once it has been let go.
+                        if (g_feWait) g_feWait = (held & kActButtons) != 0;
+                        if (!g_feWait && (held & (kCross | kStart)))
+                            wr32(mb + kFeCross, 1);
+                        else if (!g_feWait && rd32(mb + kFeCross) == 1)
+                        {
+                            wr32(mb + kFeCross, 0);
+                            const uint32_t row = rd32(mb + kFeCursor);
+                            if (row == 0)
+                            {
+                                const uint32_t v = (rd32(kSfxVolume) + 1) % 3;
+                                const uint32_t voice = rd32(mb + kFeVoice);
+                                wr32(kSfxVolume, v);
+                                wr32(kSfxLevel, rd32(kSfxLevels + 4u * v));
+                                call(c, kStopVoice, {voice});
+                                wr32(mb + kFeVoice, 0xFFFFFFFF);
+                            }
+                            else if (row == 1)
+                            {
+                                const uint32_t v = (rd32(kMusicVolume) + 1) % 3;
+                                wr32(kMusicVolume, v);
+                                call(c, kSetMusicLevel, {rd32(kMusicLevels + 4u * v)});
+                                call(c, kApplyMusic, {});
+                            }
+                            else if (row == 2 || row == 3)
+                                wr32(mb + kFeSpeed, 0xFFFC0000), wr32(mb + kFeState, 3);
+                            else
+                                openPage((int)row - 4, true);
+                            call(c, kSound, {0x41});
+                        }
+                        if (!g_feWait && (held & kTriangle)) // back to the title menu
+                        {
+                            wr32(mb + kFeSpeed, 0xFFFC0000), wr32(mb + kFeState, 3), wr32(mb + kFeBack, 1);
+                            call(c, kSound, {0x3F});
+                        }
+                        if (!(held & (kUp | kDown))) wr32(mb + kFeLock, 0);
+                        if (rd32(mb + kFeLock) == 0)
+                        {
+                            int row = (int)rd32(mb + kFeCursor);
+                            if (held & kUp)
+                            {
+                                wr32(mb + kFeLock, 1);
+                                if (--row < 0) row = 0;
+                                else call(c, kSound, {0x40});
+                                wr32(mb + kFeCursor, (uint32_t)row);
+                            }
+                            if (held & kDown)
+                            {
+                                wr32(mb + kFeLock, 1);
+                                if (++row >= kFeRows) row = kFeRows - 1;
+                                else call(c, kSound, {0x40});
+                                wr32(mb + kFeCursor, (uint32_t)row);
+                            }
+                        }
+                    }
+                }
+            }
+            g_feBefore = held;
             std::memcpy(c->r, regs, sizeof regs);
             c->hi = hi;
             c->lo = lo;
@@ -384,6 +632,7 @@ namespace nsod
         bozo::ps1::bind(kMenuDraw, menuDraw, "PauseMenuDraw");
         bozo::ps1::bind(kMenuInput, menuInput, "PauseMenuInput");
         bozo::ps1::bind(kMenuBox, menuBox, "PauseMenuBox");
+        bozo::ps1::bindModule("delfront", 0x3FF8, frontOptions, "FrontOptions");
     }
 
     void menuVBlank()

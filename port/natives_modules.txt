@@ -1,0 +1,3 @@
+# The level modules' own functions answered by the port (module, offset from its base, name). tools/nsod_lift_modules.py
+# routes every call to them through the dispatcher; port/nsod_menu.cpp binds the same ones (bozo::ps1::bindModule).
+delfront 0x3ff8 FrontOptions

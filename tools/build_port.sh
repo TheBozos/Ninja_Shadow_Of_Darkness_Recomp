@@ -26,7 +26,7 @@ python "$here/tools/nsod_disc.py" "$cue" exe > /dev/null   # SHA-1 check of both
 python "$here/tools/nsod_disc.py" "$cue" dump NINJA.EXE "$scratch/ninja.exe" > /dev/null
 python "$here/tools/nsod_disc.py" "$cue" dump SLUS_004.35 "$scratch/slus.exe" > /dev/null
 python "$here/tools/nsod_disc.py" "$cue" wadmods "$scratch/wadmods" > /dev/null
-python "$here/tools/nsod_lift_modules.py" "$scratch/wadmods" "$gen/mod" "$engine" > "$gen/lift_modules.txt"
+python "$here/tools/nsod_lift_modules.py" "$scratch/wadmods" "$gen/mod" "$engine" "$here/port/natives_modules.txt"   > "$gen/lift_modules.txt"
 python "$engine/tools/ps1/ps1_lift.py" "$scratch/ninja.exe" "$gen" --prefix game --files 8 \
   --externals "$here/port/natives.txt" --calls "$gen"/mod/*.calls --pointers "$gen"/mod/*.pointers > "$gen/lift.txt"
 tail -3 "$gen/lift.txt"

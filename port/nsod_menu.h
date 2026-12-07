@@ -1,5 +1,6 @@
-// The port's own options in the game's pause menu, drawn by the game's own text and box functions (port/nsod_menu.cpp,
-// docs/RECOMP_NOTES.md section 12), its cheats, and the settings window's Cheats and Game tabs (F2).
+// The port's own options in the game's pause menu and the front end's OPTIONS menu, drawn by the game's own text and
+// box functions (port/nsod_menu.cpp, docs/RECOMP_NOTES.md section 12), its cheats, and the settings window's Cheats
+// and Game tabs (F2).
 #pragma once
 
 #include <atomic>
@@ -26,7 +27,8 @@ namespace nsod
     };
     void setMenuHost(MenuHost host);
 
-    // Binds the pause menu's two functions (port/natives.txt) to the port's: call from NINJA.EXE's bind.
+    // Binds the pause menu's functions (port/natives.txt) and the front end's OPTIONS menu (port/natives_modules.txt)
+    // to the port's: call from NINJA.EXE's bind.
     void bindMenu();
     // At each VBlank (the game thread): the cheats that are on.
     void menuVBlank();
