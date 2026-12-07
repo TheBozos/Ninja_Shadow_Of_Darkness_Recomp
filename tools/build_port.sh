@@ -27,7 +27,7 @@ python "$here/tools/nsod_disc.py" "$cue" dump NINJA.EXE "$scratch/ninja.exe" > /
 python "$here/tools/nsod_disc.py" "$cue" wadmods "$scratch/wadmods" > /dev/null
 python "$here/tools/nsod_lift_modules.py" "$scratch/wadmods" "$gen/mod" "$engine" > "$gen/lift_modules.txt"
 python "$engine/tools/ps1/ps1_lift.py" "$scratch/ninja.exe" "$gen" --prefix game --files 8 \
-  --externals "$here/port/natives.txt" --calls "$gen"/mod/*.calls > "$gen/lift.txt"
+  --externals "$here/port/natives.txt" --calls "$gen"/mod/*.calls --pointers "$gen"/mod/*.pointers > "$gen/lift.txt"
 tail -3 "$gen/lift.txt"
 cmake -S "$here" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DNSOD_GEN_DIR="$gen" -DBOZO_ENGINE_DIR="$engine" -DNSOD_WINDOW=$window \
