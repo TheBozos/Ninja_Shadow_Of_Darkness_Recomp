@@ -35,7 +35,7 @@ target_include_directories(nsod_lifted PRIVATE "${NSOD_GEN_DIR}" "${NSOD_GEN_DIR
 target_link_libraries(nsod_lifted PRIVATE bozo_ps1)
 target_compile_options(nsod_lifted PRIVATE -O1 -g0 -w -fno-strict-aliasing -fwrapv)
 
-add_executable(nsod port/nsod_main.cpp $<TARGET_OBJECTS:nsod_lifted>)
+add_executable(nsod port/nsod_main.cpp port/nsod_menu.cpp $<TARGET_OBJECTS:nsod_lifted>)
 target_compile_options(nsod PRIVATE -Wall -Wextra)
 if(NSOD_WINDOW)
   target_compile_definitions(nsod PRIVATE NSOD_WINDOW)

@@ -6,7 +6,8 @@
 // same addresses as port/natives_boot.txt and port/natives.txt, which the lifts route through the dispatcher) and
 // runs the disc from its boot program, headless or in the window.
 //
-//   nsod <game .cue> [--window] [--hidden] [--mute] [--soft-picture] [--no-intro] [--out DIR] [--frames N] [--wav FILE]
+//   nsod <game .cue> [--window] [--hidden] [--mute] [--soft-picture] [--widescreen] [--no-intro] [--out DIR] [--frames N]
+//        [--wav FILE]
 //     --window   in BozoEngine's window (built with NSOD_WINDOW); otherwise headless
 //     --no-intro NINJA.EXE at once (no boot program, no movies): the regression tests' start
 //     --hidden   the window never shown (a test run)
@@ -15,16 +16,22 @@
 //     --capture DIR F1,F2...  (window) save the picture presented after those VBlanks as PNG in DIR (scratch)
 //     --mute     (window) no sound device: the sound is still mixed (the game reads its voices back)
 //     --soft-picture  (window) show the soft backend's 1x picture instead of drawing at the window's resolution
+//     --widescreen    (window) 16:9 from the start (otherwise the player's video.ini; the Video tab switches it)
 //     --wav FILE the sound into a WAV file (44.1 kHz stereo; a scratch file)
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
 #include "bozo/audio/wav.h"
 #include "bozo/ps1/ps1.h"
+#include "nsod_menu.h"
 #ifdef NSOD_WINDOW
+#include "bozo/app/video_settings.h"
+#include "bozo/ps1/scene.h"
 #include "bozo/ps1/window.h"
 #endif
 
@@ -128,6 +135,8 @@ namespace
         bind(0x8005d220, native::SpuSetVoiceVolume, "SpuSetVoiceVolume");
         bind(0x8005cc1c, native::SpuSetVoicePitch, "SpuSetVoicePitch");
         bind(0x8005d164, native::SpuSetMasterVolume, "SpuSetMasterVolume");
+        // the pause menu with the port's rows (port/nsod_menu.cpp)
+        nsod::bindMenu();
     }
 }
 
@@ -139,7 +148,7 @@ int main(int argc, char **argv)
     gameLibspu.transferAddress = 0x80069af4u;
     gameLibspu.transferCallback = 0x80069b14u;
     gameLibspu.sampleNotes = 0x80069b74u;
-    bool window = false, hidden = false, mute = false, softPicture = false, intro = true;
+    bool window = false, hidden = false, mute = false, softPicture = false, intro = true, widescreen = false;
     std::string captureDir, captureFrames, wavPath;
     for (int i = 1; i < argc; ++i)
     {
@@ -149,6 +158,7 @@ int main(int argc, char **argv)
         else if (a == "--mute") mute = true;
         else if (a == "--soft-picture") softPicture = true;
         else if (a == "--no-intro") intro = false;
+        else if (a == "--widescreen") widescreen = true;
         else if (a == "--wav" && i + 1 < argc) wavPath = argv[++i];
         else if (a == "--out" && i + 1 < argc) options.outDir = argv[++i];
         else if (a == "--frames" && i + 1 < argc) options.frameLimit = (uint32_t)std::strtoul(argv[++i], nullptr, 10);
@@ -166,7 +176,7 @@ int main(int argc, char **argv)
     }
     if (options.cue.empty())
     {
-        std::fprintf(stderr, "usage: nsod <game .cue> [--window] [--hidden] [--mute] [--soft-picture] [--no-intro] [--out DIR] [--frames N] [--wav FILE]\n");
+        std::fprintf(stderr, "usage: nsod <game .cue> [--window] [--hidden] [--mute] [--soft-picture] [--widescreen] [--no-intro] [--out DIR] [--frames N] [--wav FILE]\n");
         return 2;
     }
     bozo::ps1::Program boot, game;
@@ -189,6 +199,9 @@ int main(int argc, char **argv)
     std::vector<bozo::ps1::Program> programs;
     if (intro) programs.push_back(boot);
     programs.push_back(game);
+    // The port's cheats at each VBlank, and its Exit to desktop (the pause menu, the Game tab: port/nsod_menu.cpp)
+    options.onVBlank = [](uint64_t, const bozo::ps1::Picture &) { nsod::menuVBlank(); };
+    options.stop = &nsod::quitRequested();
     bozo::audio::WavWriter wav;
     if (!wavPath.empty())
     {
@@ -207,6 +220,66 @@ int main(int argc, char **argv)
         run.hidden = hidden;
         run.sound = !mute;
         run.glPicture = !softPicture;
+        // Widescreen: NINJA.EXE puts its 2D (the HUD, the menus' text) in its ordering table's two nearest entries
+        // (docs/RECOMP_NOTES.md section 12), so the engine can widen the 3D and place the 2D on its own.
+        bozo::ps1::setUiSlots(2);
+        run.widescreen = widescreen;
+        // The player's video settings (video.ini in the user folder, the F2 Video tab). A test run (--hidden) keeps the
+        // defaults, so a player's settings never change what a test sees.
+        if (!hidden)
+        {
+            bozo::app::video::offerWidescreen(true);
+            bozo::app::video::loadAtStartup(1280, 960);
+            bozo::app::video::Settings &s = bozo::app::video::edited();
+            if (widescreen) s.widescreen = true;
+            run.widescreen = s.widescreen;
+            // a 4:3 window opened 16:9 for a widescreen start
+            if (s.widescreen && s.mode == bozo::app::video::WindowMode::Windowed && s.height > 0 && s.width * 3 == s.height * 4)
+                s.width = (s.height * 16 / 9) / 2 * 2;
+            run.videoSettings = true;
+            // The same settings in the pause menu's VIDEO page (port/nsod_menu.cpp), as the PS2 ports' menus: the
+            // frame rate stays 60 (a PS1 picture has nothing to draw between two of the game's frames).
+            namespace video = bozo::app::video;
+            static const float scales[] = {1.0f, 1.5f, 2.0f, 3.0f, 4.0f};
+            static const int samples[] = {0, 2, 4, 8}, smoothing[] = {0, 1, 4, 16};
+            auto settings = [] {
+                const video::Shared shared = video::shared();
+                return shared.open ? shared.applied : video::edited();
+            };
+            auto nearest = [](auto value, const auto &table) {
+                int best = 0;
+                for (int k = 0; k < int(std::size(table)); ++k)
+                    if (std::abs(double(table[k]) - double(value)) < std::abs(double(table[best]) - double(value)))
+                        best = k;
+                return best;
+            };
+            nsod::MenuHost menu;
+            menu.video = [=] {
+                const video::Settings v = settings();
+                return std::vector<nsod::MenuChoice>{
+                    {"Widescreen", {"Off", "On"}, v.widescreen ? 1 : 0},
+                    {"Resolution", {"1x", "1.5x", "2x", "3x", "4x"}, nearest(v.renderScale, scales)},
+                    {"Anti-alias", {"Off", "2x", "4x", "8x"}, nearest(v.antiAliasing, samples)},
+                    {"Textures", {"As PS1", "Smooth", "Smooth 4x", "Smooth 16x"}, nearest(v.textureSmoothing, smoothing)},
+                    {"Display", {"Window", "Full screen", "Borderless"}, int(v.mode)},
+                };
+            };
+            menu.setVideo = [=](int row, int value) {
+                video::Settings v = settings();
+                switch (row)
+                {
+                case 0: v.widescreen = value == 1; break;
+                case 1: v.renderScale = scales[value]; break;
+                case 2: v.antiAliasing = samples[value]; break;
+                case 3: v.textureSmoothing = smoothing[value]; break;
+                case 4: v.mode = video::WindowMode(value); break;
+                default: return;
+                }
+                video::post(v, true); // applied at the window's next frame, and saved to video.ini
+            };
+            nsod::setMenuHost(std::move(menu));
+            nsod::registerTabs();
+        }
         run.quitAfterFrames = options.frameLimit;
         run.captureDir = captureDir;
         for (const char *q = captureFrames.c_str(); *q;)
@@ -222,6 +295,7 @@ int main(int argc, char **argv)
         (void)hidden;
         (void)mute;
         (void)softPicture;
+        (void)widescreen;
         (void)captureDir;
         std::fprintf(stderr, "this build has no window (configure with -DNSOD_WINDOW=ON)\n");
         return 2;

@@ -10,3 +10,5 @@
 /build/
 __pycache__/
 *.pyc
+# The settings window's layout, written where the window runs
+imgui.ini

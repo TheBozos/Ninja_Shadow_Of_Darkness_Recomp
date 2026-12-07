@@ -699,3 +699,75 @@ starts NINJA.EXE through LoadExec. `--no-intro` keeps the old start (NINJA.EXE d
 - Watched or heard by a person in a window; the checks above are PNGs, a WAV's levels and logs.
 - Sound and picture in sync, beyond both movies taking their real length. Both come from the same sectors at the
   drive's pace; the sound waits for 3,000 samples (79 ms) before it starts, which the picture does not.
+
+## 12. Widescreen, the video settings, cheats and Exit to desktop (2026-12-07)
+
+The options of BozoEngine's PS2 ports, in the settings window (F2) and in the game's own pause menu.
+
+### Widescreen (BozoEngine `docs/ps1-target.md`, "Widescreen")
+- NINJA.EXE uses one reversed ordering table of 2,560 entries a frame. It is cleared with ClearOTagR; OT[0] is at
+  0x80093B14, and the draw list starts with a DR_ENV node. The whole 2D is linked from the second-to-last empty entry
+  the walk meets (OT[1]): the HUD, the pause menu, the front end's text and the logo. So `setUiSlots(2)`.
+- The front end's rain is lines in that same entry: the engine keeps lines 3D.
+- The game's culling is against its 4:3 screen after the projection. The engine narrows RTPS/RTPT's X, so it culls
+  against 16:9.
+
+### Cheats (the player's counters, found by RAM dumps and checked by writing them)
+- gp is 0x8006A2B0. The code at 0x800479AC sets four counters to 3 at a level's start.
+- Lives: 0x8006D030. The HUD's first icon shows at most 9.
+- Potions: 0x8006D0A0 (the second icon).
+- Smoke bombs: 0x8006D07C (the third icon).
+- Health: 0x8006D09C, 16.16 fixed point. Writing 0x200000 shows the bar at 40%, so 80.0 is full.
+- 0x8006D05C also holds 0x500000 but is not what the bar shows; the port takes it as the most health.
+- `port/nsod_menu.cpp` applies the cheats at each VBlank, only while NINJA.EXE runs (its string "RETU" at
+  0x8006A53C):
+  - infinite health: health is raised to 0x8006D05C;
+  - infinite lives: lives are held at 9;
+  - infinite items: potions and smoke bombs are held at 9.
+
+### The pause menu (Start in a level)
+- 0x8001B4C8 is a loop of its own. Each turn it reads the pad (gp+13112 held, gp+13124 before) and calls
+  0x8001BA60(last row) for the cursor (gp+5984) and the two volumes (gp+6052 effects, gp+6088 music, each 0 to 2).
+- It draws with 0x8001BE60, or 0x8001BC40 for the quit question (gp+5988 = 1).
+- The rows come from a table at 0x8006A878: a y and a string table by language each. They go through the text
+  function 0x800180A0(string, x, y, colour, flags).
+- The PAUSED title goes through 0x80051A9C, and the box through 0x8001C21C and the rectangle function 0x80051A28.
+- Colours: rows 0x804050; the selected row pulses through the table at 0x8006079C.
+- Cross acts on its release: row 0 returns to the game, row 3 asks before quitting to the title; other rows do
+  nothing. Start leaves the pause.
+- The port answers 0x8001BA60, 0x8001BE60 and 0x8001C21C (`port/natives.txt`) with the same rows, then VIDEO,
+  CHEATS and EXIT TO DESKTOP, in the game's font and colours.
+- The box is drawn seven rows tall always: the paused picture under it is not redrawn, so a shorter box would leave
+  a longer list's rows showing.
+- VIDEO shows the window's settings: widescreen, resolution, anti-aliasing, textures, display. The frame rate stays
+  60: a PS1 picture has nothing to draw between two of the game's frames.
+- CHEATS shows the three cheats.
+- EXIT TO DESKTOP asks as the game's own quit question does (YES, NO; NO first), then ends the run.
+- On a page, Up/Down move, Left/Right or Cross change a value, and Triangle, Circle or BACK return. The game reads
+  neither Start nor Cross while a page is open.
+- The settings window (F2) has the Video tab (the engine's), a Cheats tab and a Game tab (Exit to desktop, with a
+  question first).
+
+### Checked
+- Culling, hidden muted window runs: levels 1, 3, 8 and 12 at frame 1650, 16:9 against 4:3 (PNGs). No geometry is
+  missing at the widened sides.
+- Earlier: the forest level, its pause and the title were right at 16:9.
+- Pause menu, headless with `PS1_PAD` (PNGs):
+  - the seven rows;
+  - each page;
+  - a cheat turned on;
+  - BACK, Triangle and Circle;
+  - the game's own quit question in the taller box;
+  - EXIT TO DESKTOP, YES: the run stops with code 0 at the next VBlank.
+- Cheats: with the three on, health, lives and both items were written low at frame 1900. Thirty frames later the
+  HUD shows 9, 9 and 9 and a full bar.
+- The pause menu at 16:9 in a hidden window: centred, the HUD at the edges.
+- `tests/check_port.sh`: both baselines unchanged. The engine's 79 tests pass.
+
+### Not verified
+- The front end's OPTIONS menu (in the relocated delfront module) has no VIDEO, CHEATS or EXIT row yet. In the front
+  end, the settings window (F2) is the way.
+- Seen by a person in a visible window: the Cheats and Game tabs, the VIDEO page changing the window's settings
+  through video.ini, and the pause menu at other resolutions.
+- Cheats over a whole level played by a person: a death with infinite lives, health raised during a boss.
+- Whether 9 is the most the game itself gives of each item.
