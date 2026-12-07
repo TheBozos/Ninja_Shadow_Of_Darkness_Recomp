@@ -26,7 +26,7 @@ fail=0
 scenario() { # name frames baseline pad
   local name="$1" frames="$2" base="$here/tests/$3" pad="$4" out="$scratch/check/port_$1"
   mkdir -p "$out"
-  PS1_PAD="$pad" "$scratch/port/build/nsod.exe" "$cue" --out "$out" --frames "$frames" > /dev/null 2>&1 \
+  PS1_PAD="$pad" "$scratch/port/build/nsod.exe" "$cue" --no-intro --out "$out" --frames "$frames" > /dev/null 2>&1 \
     || { echo "$name: run failed (see $out/log.txt)"; fail=1; return; }
   if ! tail -1 "$out/log.txt" | grep -q "; 0 GPU register accesses"; then
     echo "$name: GPU registers reached (see $out/log.txt)"; fail=1

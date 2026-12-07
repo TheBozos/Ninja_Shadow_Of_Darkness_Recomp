@@ -2,7 +2,7 @@
 #
 # The lifted code is generated from the player's disc by tools/build_port.sh into NSOD_GEN_DIR (a scratch folder,
 # never this repository), which then configures and builds this project:
-#   NSOD_GEN_DIR      the lift's output (game_*.cpp, game_table.cpp, game_funcs.h, mod/mod_*.cpp)
+#   NSOD_GEN_DIR      the lift's output (game_*.cpp, game_table.cpp, game_funcs.h, mod/mod_*.cpp, boot/boot_*.cpp)
 #   BOZO_ENGINE_DIR   BozoEngine's source tree (a checkout with the PS1 target)
 #   NSOD_WINDOW       ON: the nsod program can run in BozoEngine's window (needs BOZO_APP: SDL3, OpenGL)
 cmake_minimum_required(VERSION 3.20)
@@ -28,9 +28,10 @@ set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 add_subdirectory("${BOZO_ENGINE_DIR}" BozoEngine)
 
 # The lifted code: big generated functions, compiled without warnings and with the guest's integer semantics.
-file(GLOB nsod_lifted CONFIGURE_DEPENDS "${NSOD_GEN_DIR}/game_*.cpp" "${NSOD_GEN_DIR}/mod/mod_*.cpp")
+file(GLOB nsod_lifted CONFIGURE_DEPENDS "${NSOD_GEN_DIR}/game_*.cpp" "${NSOD_GEN_DIR}/mod/mod_*.cpp"
+     "${NSOD_GEN_DIR}/boot/boot_*.cpp")
 add_library(nsod_lifted OBJECT ${nsod_lifted})
-target_include_directories(nsod_lifted PRIVATE "${NSOD_GEN_DIR}")
+target_include_directories(nsod_lifted PRIVATE "${NSOD_GEN_DIR}" "${NSOD_GEN_DIR}/boot")
 target_link_libraries(nsod_lifted PRIVATE bozo_ps1)
 target_compile_options(nsod_lifted PRIVATE -O1 -g0 -w -fno-strict-aliasing -fwrapv)
 

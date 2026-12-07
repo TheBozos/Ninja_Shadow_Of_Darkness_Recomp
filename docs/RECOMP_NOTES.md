@@ -434,12 +434,13 @@ it was, as the reference the port was checked against.
   - builds `port/nsod_main.cpp` against the engine.
 - The window build needs BozoEngine's SDL3/ImGui sources (`FETCHCONTENT_SOURCE_DIR_SDL3` /
   `FETCHCONTENT_SOURCE_DIR_IMGUI`, or the network).
-- `nsod <cue> [--window] [--soft-picture] [--mute] [--wav FILE] [--out DIR] [--frames N]`:
+- `nsod <cue> [--window] [--hidden] [--soft-picture] [--mute] [--no-intro] [--wav FILE] [--out DIR] [--frames N]`
+  (`--no-intro` starts NINJA.EXE directly, without the boot program's movies: section 11):
   - headless, the same per-frame records and `PS1_*` debug switches as the spike (`PS1_PAD`, `PS1_PNG`,
     `PS1_WATCH`, `PS1_BREAK`, `PS1_IOTRACE`, `PS1_POKE`, `PS1_SCENEDUMP`);
   - in the window, the pad comes from the PC's keyboard or gamepad through BozoEngine's bindings.
 - `tests/check_port.sh` checks the menu and level scenarios against `tests/port_baseline_*.txt`, and that no GPU
-  register is reached.
+  register is reached. It runs with `--no-intro`, so its frame numbers are NINJA.EXE's own.
 
 ### What the port answers natively (`port/natives.txt`, bound in `port/nsod_main.cpp`)
 - **libcd** (7 functions) and **StartPAD**, as in the spike.
@@ -629,14 +630,67 @@ for every level, headless, with the menu pad script of `tests/check_port.sh`.
 - Headless baselines unchanged (the recorder is off there).
 
 ### The movies
-The disc's `FMV/LOGO.FMV` and `FMV/USA.FMV` (STR video with XA audio) and the language menu belong to the boot
-program, `SLUS_004.35`. It starts NINJA.EXE through the BIOS LoadExec (A0:51, its stub at 0x80013234, one caller,
-0x80010F7C). The port starts NINJA.EXE directly, so it skips both movies and the language menu. Showing them needs
-the boot program lifted as a second program, libpress (MDEC) and XA answered natively, the 24-bit display, and
-LoadExec as a switch between the two programs: a task of its own.
+The disc's `FMV/LOGO.FMV` and `FMV/USA.FMV` (STR video with XA audio) belong to the boot program, `SLUS_004.35`.
+It starts NINJA.EXE through the BIOS LoadExec (A0:51, its stub at 0x80013234, one caller, 0x80010F7C). When this
+section was written the port started NINJA.EXE directly and skipped both movies; section 11 adds the boot program.
+(The "language menu" read from its strings in section 2 turned out to be dead code: section 11.)
 
 ### Not verified
 - Levels played through, bosses fought, a level's end reached by play (the transitions above are read from the
   code, and seen only for the tunnel).
 - The GL picture in a window past the forest level, by eye; the replay is a script, not the renderer.
 - Whether the end sequence leads back to the front end.
+
+## 11. The boot program: movies, then NINJA.EXE (2026-12-07)
+
+The port now starts where the console does: with `SLUS_004.35`, which plays `LOGO.FMV` and `USA.FMV` and then
+starts NINJA.EXE through LoadExec. `--no-intro` keeps the old start (NINJA.EXE directly).
+
+### What the boot program does (main at 0x80010E9C)
+- Init (0x800114A8): ResetCallback, SpuInit, CdInit, PadInit, StartPAD, ResetGraph, the display.
+- The movie player (0x800118F4) plays `\FMV\LOGO.FMV;1` (817 frames), then `\FMV\USA.FMV;1` (2,479 frames) unless
+  the first returned 2. Per movie: StSetRing (32 slots), StSetStream, CdControl(Setloc), CdRead2(0x1C0: double
+  speed, streaming, XA on); per frame StGetNext, DecDCTvlc (lifted), StFreeRing, DecDCTin (24-bit), DecDCTout by
+  16-pixel slices, each slice put on screen by LoadImage in the out callback (0x80011C80). Before and after a movie
+  it sets the CD's sound with CdMix; the last call, just before LoadExec, sets every attenuation to 0.
+- Then StopPAD, SpuQuit, StopCallback, `_96_init` (A0:71), and LoadExec("cdrom:\NINJA.EXE;1", 0x801FFFFC, 0).
+- **The language menu is dead code** in this (USA) build: the function at 0x80010F98 holding "Select your language"
+  and its strings has no caller. There is no menu to show.
+- Its libraries are older than NINJA.EXE's (1997 `$Id` strings), so NINJA.EXE's addresses do not carry over: each
+  function was identified by its calls, strings and the registers it reaches. `port/natives_boot.txt` lists them.
+
+### What answers it natively (all in BozoEngine, `docs/ps1-target.md`)
+- The same kinds of natives as NINJA.EXE: VSync, StartPAD/StopPAD, libcd (plus CdControlB, CdMix,
+  CdSearchFile), and libgpu's driver table (at 0x80020ED4, the same order as NINJA.EXE's).
+- **libcd's streaming** (StSetRing, StSetStream, CdRead2, StGetNext, StFreeRing, StUnSetRing): the drive reads the
+  file at 150 sectors a second at double speed and puts each video sector in the library's ring, as the library lays
+  it out (headers, then data).
+- **XA-ADPCM**: the movie's audio sectors (file 1, channel 1, stereo 37.8 kHz 4-bit) are decoded per psx-spx and go
+  into the CD input at 44.1 kHz.
+- **libpress's driver** (MDEC_reset, MDEC_in, MDEC_out, their syncs, status): MDEC decoding per psx-spx; the
+  default quantisation and scale commands of MDEC_reset(0) are read from the boot program (0x800214F8,
+  0x8002157C).
+- **LoadExec** switches programs: the kernel's state and libcd are reset, and NINJA.EXE is bound, loaded and started
+  with the stack LoadExec gives. The boot program is lifted with `--prefix boot --namespace boot` so its functions do
+  not collide with NINJA.EXE's.
+- CdInit puts the CD's attenuations back to normal, as libcd's does. NINJA.EXE never calls CdMix, so without this
+  the boot program's final CdMix(0) muted all of the game's CD music.
+
+### Checked
+- Headless, 14,500 frames, exit code 0, no GPU register reached: LOGO.FMV streams from VBlank 8, USA.FMV from
+  1,648, LoadExec at 11,583, NINJA.EXE loads its front end module (delfront) and reaches the memory card screen.
+  USA.FMV takes 9,930 VBlanks, its 24,818 sectors at 150 a second.
+- Picture: PNGs of LOGO.FMV (the publisher's logo), USA.FMV (320x176, the opening scene), NINJA.EXE's loading
+  screen and its front end are right, by eye.
+- Sound: a WAV of the run has sound through both movies (RMS 900 to 4,300 per 10 s), silence while NINJA.EXE loads,
+  then the front end's CD music, as when NINJA.EXE starts alone.
+- A hidden, muted window run (OpenGL), 14,500 frames: the same picture at 1280x960, real time (242 s), exit code 0.
+- `tests/check_port.sh` (with `--no-intro`): both baselines unchanged. The engine's tests pass, with a new movie test
+  (`ps1_movie`: MDEC macroblocks of known pixels, an XA sector of known samples, CdMix and CdInit).
+- Re-lifting NINJA.EXE without `--namespace` gives byte-identical sources.
+
+### Not verified
+- Watched or heard by a person in a window; the checks above are PNGs, a WAV's levels and logs.
+- Dropped stream frames: the runtime does not report them.
+- Whether a button press skips a movie.
+- Sound and picture in sync, beyond both movies taking their real length.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the port: lift NINJA.EXE and the level modules from the player's disc (outside the repository) with
-# BozoEngine's PS1 lifter, then configure and build this project against BozoEngine.
+# Build the port: lift the boot program (SLUS_004.35), NINJA.EXE and the level modules from the player's disc (outside
+# the repository) with BozoEngine's PS1 lifter, then configure and build this project against BozoEngine.
 # usage: tools/build_port.sh [--window] ["<path to .cue>"]
 #   NSOD_SCRATCH  scratch root (default /d/BozoScratch/nsod): port/gen (the lift), port/build or port/build-window
 #   BOZO_ENGINE   BozoEngine's tree with the PS1 target (default the ps1/target worktree in the scratch root)
@@ -21,14 +21,18 @@ export TEMP="$(cygpath -w "$scratch/tmp")" TMP="$(cygpath -w "$scratch/tmp")"
 export PATH=/c/msys64/ucrt64/bin:$PATH
 gen="$scratch/port/gen"
 build="$scratch/port/build"; [ "$window" = ON ] && build="$scratch/port/build-window"
-mkdir -p "$scratch/tmp" "$gen/mod" "$build"
+mkdir -p "$scratch/tmp" "$gen/mod" "$gen/boot" "$build"
 python "$here/tools/nsod_disc.py" "$cue" exe > /dev/null   # SHA-1 check of both executables
 python "$here/tools/nsod_disc.py" "$cue" dump NINJA.EXE "$scratch/ninja.exe" > /dev/null
+python "$here/tools/nsod_disc.py" "$cue" dump SLUS_004.35 "$scratch/slus.exe" > /dev/null
 python "$here/tools/nsod_disc.py" "$cue" wadmods "$scratch/wadmods" > /dev/null
 python "$here/tools/nsod_lift_modules.py" "$scratch/wadmods" "$gen/mod" "$engine" > "$gen/lift_modules.txt"
 python "$engine/tools/ps1/ps1_lift.py" "$scratch/ninja.exe" "$gen" --prefix game --files 8 \
   --externals "$here/port/natives.txt" --calls "$gen"/mod/*.calls --pointers "$gen"/mod/*.pointers > "$gen/lift.txt"
 tail -3 "$gen/lift.txt"
+python "$engine/tools/ps1/ps1_lift.py" "$scratch/slus.exe" "$gen/boot" --prefix boot --namespace boot --files 2 \
+  --externals "$here/port/natives_boot.txt" > "$gen/boot/lift.txt"
+head -1 "$gen/boot/lift.txt"
 cmake -S "$here" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DNSOD_GEN_DIR="$gen" -DBOZO_ENGINE_DIR="$engine" -DNSOD_WINDOW=$window \
   ${FETCHCONTENT_SOURCE_DIR_SDL3:+-DFETCHCONTENT_SOURCE_DIR_SDL3="$FETCHCONTENT_SOURCE_DIR_SDL3"} \

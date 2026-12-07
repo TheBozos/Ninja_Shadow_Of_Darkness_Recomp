@@ -1,0 +1,49 @@
+# SLUS_004.35's library functions answered by BozoEngine's PS1 natives (address, name): the boot program that plays
+# the two movies, then starts NINJA.EXE. The lift routes every call and jump to these through the dispatcher
+# (ps1_lift.py --externals); port/nsod_main.cpp binds the same addresses. Names are inferred from the functions'
+# behaviour and their libraries' own strings (docs/RECOMP_NOTES.md section 11), not from symbols.
+# libetc / libpad
+0x80012560 VSync
+0x8001343c StartPAD
+0x8001346c StopPAD
+# libcd
+0x800172c4 CdInit
+0x800175a0 CdControl
+0x800176d8 CdControlF
+0x80017804 CdControlB
+0x80017530 CdSync
+0x80017550 CdReady
+0x80017588 CdReadyCallback
+0x80017948 CdMix
+0x80019348 CdSearchFile
+# libcd's streaming library
+0x80017294 StSetRing
+0x8001a7d8 StSetStream
+0x8001a550 CdRead2
+0x8001a954 StGetNext
+0x8001a860 StFreeRing
+0x8001a664 StUnSetRing
+0x8001aa38 StCdInterrupt
+# libpress's driver: the functions DecDCTReset, DecDCTin, DecDCTout and DecDCTPutEnv reach the MDEC through
+0x8001b8ac MdecReset
+0x8001b9a8 MdecIn
+0x8001ba3c MdecOut
+0x8001bacc MdecInSync
+0x8001bb64 MdecOutSync
+0x8001bbfc MdecStatus
+# libgpu's driver table (at 0x80020ed4, reached through the pointer at 0x80020f14): its entries, by role, in the order
+# NINJA.EXE's table has them
+0x8001676c GpuQueue
+0x80015f24 GpuClear
+0x80016640 GpuControl
+0x8001667c GpuPacket
+0x800166cc GpuDrawList
+0x800163bc GpuStoreImage
+0x80016180 GpuLoadImage
+0x80016a4c GpuRunQueue
+0x80016668 GpuControlRead
+0x80015e3c GpuClearList
+0x80016718 GpuInfo
+0x80016d38 GpuReset
+0x80015e24 GpuStatus
+0x80016e94 GpuSync

@@ -24,7 +24,7 @@ for n in "${levels[@]}"; do
   out="$scratch/check/levels/L$n"
   rm -rf "$out"; mkdir -p "$out"
   PS1_POKE="780:801345bc=$(printf %x "$n")" PS1_PNG="1600,$frames" PS1_PAD="$pad" \
-    "$scratch/port/build/nsod.exe" "$cue" --out "$out" --frames "$frames" > "$out/stdout.txt" 2>&1
+    "$scratch/port/build/nsod.exe" "$cue" --no-intro --out "$out" --frames "$frames" > "$out/stdout.txt" 2>&1
   code=$?
   modules=$(grep -o "module [a-z0-9]* recognised" "$out/log.txt" | awk '{print $2}' | tr '\n' ' ')
   last=$(tail -1 "$out/log.txt")
