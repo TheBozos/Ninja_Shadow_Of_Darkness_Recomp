@@ -245,7 +245,7 @@ knows the engine, plus tests.
 | Movies | `libs/mpeg.cpp`, `mpeg_ffmpeg.cpp` | STR v2 + XA in the boot program only | FFmpeg path reusable; FFmpeg has a PS1 STR demuxer and MDEC decoder (to verify in our FFmpeg build). |
 | CD | `libs/cd.cpp` (PS2 cdvd, ISO) | libcd: CdControl/CdRead/CdSearchFile, CD-DA play | New (smallish): sectors from the .bin via the same reader as `nsod_disc.py`; CD-DA from tracks 2-44. |
 | Pad | `libs/pad.cpp` (PS2 libpad) | BIOS InitPad/StartPad buffers | New, small: fill the BIOS pad buffers each VSync from `app/device_pad`. |
-| Memory card | `libs/mc.cpp` | none found in this game | not needed here |
+| Memory card | `libs/mc.cpp` | the front end checks the card through BIOS `_card_info` (found in step 4, inside the delfront module); saving not explored | new, small (BIOS card calls and events) |
 | GPU/GS, VU0, SIF, IPU, 989snd, libsd | PS2 only | - | not used |
 | Tools | `tools/run`, `replay`, `capture`, `symbolmap` | per-frame recording, comparison | the approach carries; `symbolmap` would need a PS1 (PsyQ) signature set. |
 
@@ -258,3 +258,87 @@ knows the engine, plus tests.
   (VRAM, CLUTs, semi-transparency)**, libcd + CD-DA, libspu front end, pad.
 - Design question for the team: a PS1 target inside BozoEngine (a second "machine" beside the EE, sharing
   app/render/audio) or a sibling engine reusing those folders. Not decided here.
+
+## 4. Spike: lifted code running headless (2026-12-07)
+
+Everything here is in this folder: `tools/nsod_lift.py`, `tools/nsod_lift_module.py`, `src/` (runtime, GTE, libcd,
+disc reader), `tools/build_spike.sh`, `tests/check_spike.sh`. Nothing from emulator sources; psx-spx only.
+Generated code, the dumped executable, the extracted modules and all run output stay in `D:/BozoScratch/nsod`.
+
+### How to run it
+```
+bash tools/build_spike.sh                      # SHA-1 check, dump NINJA.EXE + WAD modules to scratch, lift, build (~5 s)
+D:/BozoScratch/nsod/build/nsod-spike.exe "Ninja - Shadow of Darkness (USA).cue" D:/BozoScratch/nsod/run 600
+bash tests/check_spike.sh                      # 600 frames against tests/spike_baseline_600.txt (hashes only)
+```
+Output in the run folder: `log.txt` (BIOS calls, first I/O accesses, CD reads, game printf), `frames.txt` (one line
+per frame: RAM / scratchpad / GTE hashes, GP0 counts, cumulative GTE ops, the running function; call stack every 30
+frames), `gp0_dump.txt` (GP0 packets of the first 8 drawing frames and of the frames in `NSOD_GP0FRAMES`).
+Debug switches (environment): `NSOD_PAD="from-to:mask,..."` (scripted pad, masks in rt.cpp), `NSOD_GP0FRAMES=201,451`,
+`NSOD_WATCH=lo-hi` (stores that change a RAM range), `NSOD_BREAK=fn` (registers and pointees on entry),
+`NSOD_IOTRACE=addr` (writes to one register with the call stack). The first access to unmapped space logs the
+registers and call stack and writes a RAM snapshot to the run folder (scratch only).
+
+### What runs (no input, 600 frames; deterministic: two runs give identical frame records)
+| Frames | What the game does | Evidence |
+|---|---|---|
+| 1-5 | crt0, heap, credits printf, interrupts (VSync IRQ through HookEntryInt), SPU init | log |
+| 10-19 | ISO directory reads, `LOADPICS\FRONT.PAK`; first draw primitive in frame 19 | CdRead log, GP0 |
+| 19-57 | `DELCOMBO\front.JIZ`, `WADS\FRONT.WAD` loaded; the `delfront` module recognised at 0x00128380 and run | log: "frontend init function...!" |
+| 151-250 | the 3D front-end scene, 30 fps: ~1,000 polygons per ordering table, ~5,000 GTE ops a frame | frame 201: 880 textured quads (2C), 76 semi-transparent textured (2E), 74 flat (28), E1-E6 |
+| 250- | the 2D title/menu: a 320x240 background upload (38,400 words) + 49-98 sprites each frame; card check | frames 251+, log |
+| (with pad) | Start: a 3D menu scene with sprite overlay (550-1,070 polys, 41-83 sprites); a selection fades out | `NSOD_PAD`, below |
+
+Throughput: 600 frames in ~7.7 s headless (-O1, all logging on): faster than real time, untuned.
+
+### Size of what was lifted
+- NINJA.EXE: 1,080 functions, 75,913 instructions, 8 extra entries (setjmp return points, mid-function targets),
+  0 load-delay hazards. 113 of the functions are found only because a level module calls them.
+- 19 level modules (every `WADS/*.WAD`): 2,058 functions, ~170,000 instructions, 0 load-delay hazards, all lifted
+  at offset 0 with relocation-aware constants (`MB + offset`) and registered by identity words; the runtime sets
+  the base where the game calls the module's entry. Only `delfront` has been executed; the other 18 compile and link.
+
+### Lifter rules this game needed (each found by a run stopping, then generalised)
+1. A delay slot that is itself a branch target: emitted again after the branch (`goto` past it).
+2. Leaf helpers that copy `ra` (`addu t8, ra, zero` ... `jr t8`): a `jr` through any register to the `ra` the
+   function was entered with is a return.
+3. `jal f` with `addiu ra, ra, K` in its delay slot (3 sites): `f` returns K bytes further on, skipping code.
+4. **Non-local returns** (the important one): game code jumps or branches from a callee into its caller's body
+   (0x80011ee4 culls an object by `j` into 0x80011c18's epilogue; 0x800146ec branches back into 0x8001406c's loop,
+   up to 192 times). Every return now stores its guest target in `Ctx::ret`; after each call the code checks it.
+   A different target returns further if an enclosing frame was entered with that `ra`, else jumps there.
+   This costs one store per return and one compare per call. It is the general answer to "guest control flow does
+   not nest like C++ calls". A PS1 target in BozoEngine needs the same mechanism (or BozoEngine's equivalent).
+5. Calls from modules into the executable become lift starts (or extra entries) of the executable.
+
+### Runtime pieces and their deviations from hardware (all knowingly simplified)
+- **BIOS**: answered natively, no BIOS image: about 45 A0/B0/C0 calls (strings, heap, events, pad, card, interrupt
+  chains, ReturnFromException as a C++ exception back to the interrupt delivery). Fake B0/C0 tables in low RAM
+  absorb the pad/card libraries' kernel patches.
+- **Memory card**: correction to section 3: the front end *does* check the card (`_card_info`, BIOS A0:AB, from
+  delfront). Answered "no card" (SwCARD EvSpTIMOUT). Saving is not explored.
+- **Interrupts**: VSync every 20,000 checkpoints (a checkpoint is a backward branch or a call), delivered at the
+  next checkpoint. Not cycle-accurate; the frame clock is the checkpoint count.
+- **DMA**: completes at once. DMA2 linked lists are walked into a GP0 recorder; DMA6 clears ordering tables.
+- **GPU**: no VRAM and no rasteriser. GPUSTAT always reports ready, including "ready to send VRAM" (StoreImage
+  polls it; without it libgpu waits for its 4-second timeout); GPUREAD returns 0.
+- **CD**: libcd replaced at the function level (CdInit, CdControl/F, CdSync, CdReady, CdRead, CdReadSync): reads
+  are instant copies from the `.bin`. CD-DA play only records the requested track; the play position does not
+  advance and no "data ready/report" interrupts are delivered.
+- **GTE**: our implementation from psx-spx, all commands. Exactness against hardware is **not verified** (no
+  reference available in a clean room; the frame hashes only prove determinism, not correctness).
+- **SPU**: register file only (SPUSTAT mirrors SPUCNT); no sound.
+- **Pad**: the BIOS pad buffers are filled each VSync (digital pad on port 1, scripted with `NSOD_PAD`).
+
+### Where it stops
+- With no input: the title menu, waiting for a button (correct behaviour).
+- With scripted Start/Cross presses the menu fades out, then the game waits forever in its CD-audio driver
+  (0x800197fc spins in 0x80019904 until the music state machine at 0x80019d20 reaches state 5 or more; it stays
+  in state 3, "playing track 37"). The driver polls GetlocP and CdReady; the spike's CD-DA model does not advance
+  the play position or report, so the track never ends or reports. Next step for a level load: model CD-DA play
+  position and the drive's report/data-ready interrupts (psx-spx "CDROM Controller"), then the level WAD loads
+  and its module runs.
+
+### Not verified
+GTE exactness; timing (everything is checkpoint-paced); anything visual (no rasteriser: GP0 packets are counted
+and dumped, not drawn); audio; the 18 unexecuted level modules; behaviour past the menu.

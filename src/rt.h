@@ -12,22 +12,29 @@ struct Ctx
     uint32_t pc;       // set only where the runtime needs it (syscall, break, logging)
     uint32_t fn;       // the guest function running (for logs)
     int32_t budget;    // checkpoints left before the runtime's next event check
+    uint32_t ret;      // where the last guest return went (checked after each call: non-local returns)
     uint64_t gte_ops;
     uint64_t ticks;
 };
 
 using Fn = void (*)(Ctx *);
 // Which guest function is running, for the logs (restored on return and on unwinding)
+// and the ra each was entered with (to unwind a non-local return to the frame that expects it)
 extern uint32_t g_fnStack[1024];
+extern uint32_t g_raStack[1024];
 extern uint32_t g_fnDepth;
+// debugging: NSOD_BREAK=addr logs registers (and the words they point to) when that function is entered
+extern uint32_t g_breakFn;
+void rt_break_hit(struct Ctx *c);
 struct FnScope
 {
     Ctx *c;
     uint32_t prev;
     FnScope(Ctx *ctx, uint32_t a) : c(ctx), prev(ctx->fn)
     {
+        if (a == g_breakFn) rt_break_hit(ctx);
         c->fn = a;
-        if (g_fnDepth < 1024) g_fnStack[g_fnDepth] = a;
+        if (g_fnDepth < 1024) { g_fnStack[g_fnDepth] = a; g_raStack[g_fnDepth] = ctx->r[31]; }
         ++g_fnDepth;
     }
     ~FnScope()
@@ -36,6 +43,13 @@ struct FnScope
         --g_fnDepth;
     }
 };
+// after a call returned to c->ret, not where it was expected: does an enclosing frame expect c->ret? (then unwind)
+inline bool rt_ret_outer(const Ctx *c)
+{
+    for (int k = (int)(g_fnDepth < 1024 ? g_fnDepth : 1024) - 2; k >= 0; --k)
+        if (g_raStack[k] == c->ret) return true;
+    return false;
+}
 struct FuncEntry
 {
     uint32_t addr;
@@ -70,11 +84,15 @@ inline uint8_t *host_ptr(uint32_t a)
         }                                                                                                              \
         return io_read(a, sizeof(T));                                                                                  \
     }
+// debugging: NSOD_WATCH=lo-hi (physical addresses) logs the stores that land in that range
+extern uint32_t g_watchLo, g_watchLen;
+void rt_watch(uint32_t a, uint32_t v, int size);
 #define NSOD_WR(T, NAME)                                                                                               \
     inline void NAME(uint32_t a, uint32_t v)                                                                           \
     {                                                                                                                  \
         if (uint8_t *p = host_ptr(a))                                                                                  \
         {                                                                                                              \
+            if ((a & 0x1FFFFFFFu) - g_watchLo < g_watchLen) rt_watch(a, v, sizeof(T));                                 \
             T t = (T)v;                                                                                                \
             std::memcpy(p, &t, sizeof(T));                                                                             \
             return;                                                                                                    \
@@ -156,3 +174,16 @@ uint32_t gte_state_hash();
 // Native answers to guest functions (src/overrides.txt): looked up by rt_call before the lifted code
 void rt_override(uint32_t addr, Fn fn, const char *name);
 void libcd_install(); // libcd.cpp
+
+// A level code module lifted at offset 0 (tools/nsod_lift_module.py): found at run time where the game calls it
+struct ModuleDesc
+{
+    const char *name;
+    uint32_t size;
+    const FuncEntry *table; // by offset
+    unsigned count;
+    const uint32_t (*ident)[2]; // (offset, word) the unrelocated code must show
+    unsigned nident;
+    uint32_t *base;             // MB in the generated code
+};
+void rt_register_module(const ModuleDesc *m);

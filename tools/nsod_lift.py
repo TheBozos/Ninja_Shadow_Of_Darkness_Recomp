@@ -55,7 +55,7 @@ def reads(i):
 
 
 class Lifter:
-    def __init__(self, img, externals=()):
+    def __init__(self, img, externals=(), calls=()):
         self.img = img
         self.externals = set(externals)
         self.warn = []
@@ -72,6 +72,13 @@ class Lifter:
                 if n1.op == "jr" and n1.rs == 10 and n2.op == "addiu" and n2.rt == 9 and n2.imm == 0x13:
                     setjmp_stubs.add(i.addr)
         self.setjmp_points = {i.addr + 8 for i in img.range() if i.op == "jal" and i.target in setjmp_stubs}
+        # targets the level modules call or jump to: a function start if one fits there, else an extra entry
+        for t in calls:
+            if img.contains(t) and t not in starts:
+                if self.plausible(t):
+                    starts.add(t)
+                else:
+                    self.setjmp_points.add(t)
         # jump tables: `lw rX, lo(rY)` with rY built by `lui` (+ addu of the index) shortly before `jr rX`
         self.tables = {}   # jr address -> targets
         table_words = set()
@@ -126,6 +133,27 @@ class Lifter:
                 self.code_ptrs.add(w)
         self.funcs = {}
 
+    # ---- hooks: the executable's defaults; ModuleLifter (relocatable level code) overrides them ----
+    reloc = {}
+    pfx = ""
+
+    def fname(self, a):
+        return f"{self.pfx}f_{a:08x}"
+
+    def ename(self, a):
+        return f"{self.pfx}e_{a:08x}"
+
+    def bname(self, a):
+        return f"{self.pfx}b_{a:08x}"
+
+    def aexpr(self, a):
+        """C++ for a guest address of this image."""
+        return f"0x{a:08x}u"
+
+    def jtarget(self, i):
+        """(target, internal) of a j/jal: internal = an address of this image."""
+        return i.target, self.img.contains(i.target)
+
     def plausible(self, a):
         """A code pointer that follows `jr ra; delay` (the end of the function before it) and decodes."""
         img = self.img
@@ -163,11 +191,12 @@ class Lifter:
                     if ds.op in BRANCHES or ds.op in ("j", "jal", "jr", "jalr"):
                         self.warn.append(f"branch in delay slot at {a + 4:08x}")
                     if i.op in BRANCHES or i.op == "j":
-                        if start <= i.target < end:
-                            labels.add(i.target)
-                            work.append(i.target)
-                        elif not i.op.endswith("al"):
-                            exits.add(i.target)
+                        tgt, internal = self.jtarget(i) if i.op == "j" else (i.target, True)
+                        if internal and start <= tgt < end:
+                            labels.add(tgt)
+                            work.append(tgt)
+                        elif internal and not i.op.endswith("al"):
+                            exits.add(tgt)
                     elif i.op == "jr" and i.rs != 31:
                         for p in self.tables.get(a, ()):
                             if start <= p < end:
@@ -196,16 +225,24 @@ class Lifter:
             return "" if d == 0 else f"c->r[{d}] = {expr};"
         def wt(expr):
             return "" if i.rt == 0 else f"c->r[{i.rt}] = {expr};"
-        ea = f"{s} + {i.simm}u" if i.simm >= 0 else f"{s} - {-i.simm}u"
+        rel = self.reloc.get(i.addr)
+        SIMM, IMM = f"(uint32_t){i.simm}", f"0x{i.imm:x}u"
+        if rel and rel[0] == "lo":   # the low half of base + K
+            SIMM = f"(uint32_t)(int32_t)(int16_t)((MB + 0x{rel[1]:x}u) & 0xFFFFu)"
+            IMM = f"((MB + 0x{rel[1]:x}u) & 0xFFFFu)"
+        ea = f"{s} + {SIMM}" if rel else (f"{s} + {i.simm}u" if i.simm >= 0 else f"{s} - {-i.simm}u")
         if o == "nop":
             return ""
-        if o in ("addiu", "addi"): return wt(f"{s} + (uint32_t){i.simm}")
-        if o == "slti": return wt(f"(int32_t){s} < {i.simm} ? 1u : 0u")
-        if o == "sltiu": return wt(f"{s} < (uint32_t){i.simm} ? 1u : 0u")
-        if o == "andi": return wt(f"{s} & 0x{i.imm:x}u")
-        if o == "ori": return wt(f"{s} | 0x{i.imm:x}u")
-        if o == "xori": return wt(f"{s} ^ 0x{i.imm:x}u")
-        if o == "lui": return wt(f"0x{i.imm << 16:x}u")
+        if o in ("addiu", "addi"): return wt(f"{s} + {SIMM}")
+        if o == "slti": return wt(f"(int32_t){s} < (int32_t){SIMM} ? 1u : 0u")
+        if o == "sltiu": return wt(f"{s} < {SIMM} ? 1u : 0u")
+        if o == "andi": return wt(f"{s} & {IMM}")
+        if o == "ori": return wt(f"{s} | {IMM}")
+        if o == "xori": return wt(f"{s} ^ {IMM}")
+        if o == "lui":
+            if rel and rel[0] == "hi":  # the high half of base + K, rounded for the signed low half
+                return wt(f"(MB + 0x{rel[1]:x}u + 0x8000u) & 0xFFFF0000u")
+            return wt(f"0x{i.imm << 16:x}u")
         if o == "sll": return wd(f"{t} << {i.sa}")
         if o == "srl": return wd(f"{t} >> {i.sa}")
         if o == "sra": return wd(f"(uint32_t)((int32_t){t} >> {i.sa})")
@@ -264,14 +301,29 @@ class Lifter:
         start, end, seen, labels = f["start"], f["end"], f["seen"], f["labels"]
         ents = sorted(f["entries"])
         if ents:
-            out = [f"static void b_{start:08x}(Ctx *c, uint32_t entry_)", "{", f"    FnScope scope_(c, 0x{start:08x}u);",
+            out = [f"static void {self.bname(start)}(Ctx *c, uint32_t entry_)", "{", f"    FnScope scope_(c, {self.aexpr(start)});",
                    "    switch (entry_) { " + " ".join(f"case 0x{e:08x}u: goto L_{e:08x};" for e in ents) + " default: break; }"]
         else:
-            out = [f"void f_{start:08x}(Ctx *c)", "{", f"    FnScope scope_(c, 0x{start:08x}u);"]
+            out = [f"void {self.fname(start)}(Ctx *c)", "{", f"    FnScope scope_(c, {self.aexpr(start)});"]
         addrs = sorted(seen)
+        # `jr rX` (rX != ra, not a table) may return through a copy of ra (`addu t8, ra, zero` helpers):
+        # the ra this function was entered with is kept and such a jump to it returns
+        # Every return stores its guest target in c->ret. After a call, a target other than the call's return point
+        # is a non-local return (a callee jumping into a caller's epilogue): return further, or go there.
+        out.insert(3, "    const uint32_t ra0_ = c->r[31];")  # before the entry switch
+        # `jal f` with `addiu ra, ra, K` in its delay slot: f returns K bytes further on (skipping code)
+        ra_skip = {}
+        for x in addrs:
+            if img.ins(x).op == "jal":
+                d = img.ins(x + 4)
+                if d.op == "addiu" and d.rt == 31 and d.rs == 31:
+                    ra_skip[x] = x + 8 + d.simm
+                    labels.add(x + 8 + d.simm)
         skip = set()
+        def check(expect):  # after a call: did it return where this call expects?
+            return f"if (c->ret != {self.aexpr(expect)}) {{ if (c->ret == ra0_ || rt_ret_outer(c)) return; rt_jump(c, c->ret); return; }}"
         def tail(target):  # leave the function towards `target`
-            return f"{{ rt_jump(c, 0x{target:08x}u); return; }}"
+            return f"{{ rt_jump(c, {self.aexpr(target)}); return; }}"
         def goto(target):
             if start <= target < end and target in labels:
                 back = "rt_tick(c); " if target <= cur else ""
@@ -299,41 +351,53 @@ class Lifter:
                 o = i.op
                 if o in BRANCHES:
                     cond = COND[o].format(s=R(i.rs), t=R(i.rt))
-                    link = f"c->r[31] = 0x{a + 8:08x}u; " if o.endswith("al") else ""
+                    link = f"c->r[31] = {self.aexpr(a + 8)}; " if o.endswith("al") else ""
                     if o.endswith("al"):
-                        act = f"rt_call(c, 0x{i.target:08x}u);"
+                        act = f"rt_call(c, {self.aexpr(i.target)});"
                         out.append(f"    {{ const bool b = {cond}; {link}{delay} if (b) {{ {act} }} }}{after}{com}")
                     else:
                         out.append(f"    {{ const bool b = {cond}; {delay} if (b) {goto(i.target)} }}{after}{com}")
                 elif o == "j":
-                    out.append(f"    {delay} {goto(i.target)}{com}")
+                    tgt, internal = self.jtarget(i)
+                    go = goto(tgt) if internal else f"{{ rt_jump(c, 0x{tgt:08x}u); return; }}"
+                    out.append(f"    {delay} {go}{com}")
                 elif o == "jal":
-                    call = f"f_{i.target:08x}(c);" if i.target in self.funcs and i.target not in self.externals                         else f"rt_call(c, 0x{i.target:08x}u);"
-                    out.append(f"    c->r[31] = 0x{a + 8:08x}u; {delay} rt_tick(c); {call}{after}{com}")
+                    tgt, internal = self.jtarget(i)
+                    if internal and tgt in self.funcs and tgt not in self.externals:
+                        call = f"{self.fname(tgt)}(c);"
+                    else:
+                        call = f"rt_call(c, {self.aexpr(tgt) if internal else f'0x{tgt:08x}u'});"
+                    expect = a + 8
+                    if a in ra_skip:  # resumes where the adjusted ra points
+                        after = f" goto L_{ra_skip[a]:08x};"
+                        expect = ra_skip[a]
+                    out.append(f"    c->r[31] = {self.aexpr(a + 8)}; {delay} rt_tick(c); {call} {check(expect)}{after}{com}")
                 elif o == "jalr":
-                    link = f"c->r[{i.rd}] = 0x{a + 8:08x}u; " if i.rd else ""
-                    out.append(f"    {{ const uint32_t t = {R(i.rs)}; {link}{delay} rt_tick(c); rt_call(c, t); }}{after}{com}")
+                    link = f"c->r[{i.rd}] = {self.aexpr(a + 8)}; " if i.rd else ""
+                    chk = check(a + 8) if i.rd == 31 else ""
+                    out.append(f"    {{ const uint32_t t = {R(i.rs)}; {link}{delay} rt_tick(c); rt_call(c, t); {chk}}}{after}{com}")
                 elif o == "jr" and i.rs == 31:
-                    out.append(f"    {{ {delay} return; }}{com}")
+                    out.append(f"    {{ const uint32_t t = c->r[31]; {delay} c->ret = t; return; }}{com}")
                 else:  # jr through another register: a jump table inside the function, or a jump elsewhere
-                    cases = " ".join(f"case 0x{l:08x}u: goto L_{l:08x};" for l in sorted(set(self.tables.get(a, ()))) if start <= l < end)
-                    out.append(f"    {{ const uint32_t t = {R(i.rs)}; {delay} switch (t) {{ {cases} default: rt_jump(c, t); return; }} }}{com}")
+                    cases = " ".join(f"if (t == {self.aexpr(l)}) goto L_{l:08x};" for l in sorted(set(self.tables.get(a, ()))) if start <= l < end)
+                    ret = "" if a in self.tables else "if (t == ra0_) { c->ret = t; return; } "
+                    out.append(f"    {{ const uint32_t t = {R(i.rs)}; {delay} {cases} {ret}rt_jump(c, t); return; }}{com}")
                 continue
             out.append(f"    {self.body(i)}{com}")
         # falls off the end: into the next function
         last = addrs[-1] if addrs else start
         li = img.ins(last - 4) if last - 4 >= start else None
-        out.append(f"    rt_jump(c, 0x{end:08x}u); return;")
+        out.append(f"    rt_jump(c, {self.aexpr(end)}); return;")
         out.append("}")
         # labels referenced but never emitted (delay-slot re-entry past the end): define them
         text = "\n".join(out)
         missing = [l for l in labels if f"goto L_{l:08x}" in text and f"L_{l:08x}:" not in text]
         if missing:
-            text = text[:-2] + "\n" + "\n".join(f"L_{l:08x}: rt_jump(c, 0x{l:08x}u); return;" for l in missing) + "\n}"
+            text = text[:-2] + "\n" + "\n".join(f"L_{l:08x}: rt_jump(c, {self.aexpr(l)}); return;" for l in missing) + "\n}"
         if ents:
-            text += f"\nvoid f_{start:08x}(Ctx *c) {{ b_{start:08x}(c, 0); }}"
+            text += f"\nvoid {self.fname(start)}(Ctx *c) {{ {self.bname(start)}(c, 0); }}"
             for e in ents:
-                text += f"\nvoid e_{e:08x}(Ctx *c) {{ b_{start:08x}(c, 0x{e:08x}u); }}"
+                text += f"\nvoid {self.ename(e)}(Ctx *c) {{ {self.bname(start)}(c, 0x{e:08x}u); }}"
         return text
 
     def run(self, outdir, prefix, nfiles):
@@ -372,7 +436,7 @@ class Lifter:
                f"extern const unsigned {prefix}_table_size;", f"const FuncEntry {prefix}_table[] = {{"]
         rows = [(st, f"f_{st:08x}") for st in self.starts] + [(e, f"e_{e:08x}") for f in analysed for e in f["entries"]]
         tab += [f"    {{0x{a:08x}u, {n}}}," for a, n in sorted(rows)]
-        tab += ["};", f"const unsigned {prefix}_table_size = {len(self.starts)};"]
+        tab += ["};", f"const unsigned {prefix}_table_size = {len(rows)};"]
         open(os.path.join(outdir, f"{prefix}_table.cpp"), "w").write("\n".join(tab) + "\n")
         ins = sum(len(f["seen"]) for f in analysed)
         print(f"functions {len(self.starts)}, extra entries {sum(len(f['entries']) for f in analysed)}, instructions {ins}, files {nfiles}")
@@ -391,6 +455,7 @@ def main():
     ap.add_argument("--prefix", default="game")
     ap.add_argument("--files", type=int, default=8)
     ap.add_argument("--externals", help="file of 'ADDR name' lines answered by the runtime")
+    ap.add_argument("--calls", nargs="*", default=[], help="files of hex addresses the level modules call (nsod_lift_module.py)")
     a = ap.parse_args()
     ext = []
     if a.externals:
@@ -398,7 +463,10 @@ def main():
             line = line.split("#")[0].split()
             if line:
                 ext.append(int(line[0], 16))
-    Lifter(Image.from_exe(a.exe), ext).run(a.out, a.prefix, a.files)
+    calls = set()
+    for fn in a.calls:
+        calls |= {int(w, 16) for w in open(fn).read().split()}
+    Lifter(Image.from_exe(a.exe), ext, sorted(calls)).run(a.out, a.prefix, a.files)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ extern const unsigned game_table_size;
 
 uint8_t g_ram[kRamSize];
 uint32_t g_fnStack[1024];
+uint32_t g_raStack[1024];
 uint32_t g_fnDepth = 0;
 uint8_t g_scratch[1024];
 
@@ -52,12 +53,13 @@ namespace
     uint32_t g_dma[7][3]; // MADR, BCR, CHCR
     uint32_t g_dpcr = 0x07654321u, g_dicr = 0;
     // GPU
-    uint32_t g_gpustat = 0x14802000u;
+    uint32_t g_gpustat = 0x1C802000u; // ready for commands, DMA and VRAM reads (bit 27: VRAM is not modelled, GPUREAD gives 0)
     std::vector<uint32_t> g_gp0;   // the current packet
     uint32_t g_gp0Need = 0, g_imageWords = 0;
     struct GpuFrameStats { uint32_t words = 0, polys = 0, rects = 0, lines = 0, fills = 0, loads = 0, env = 0, otags = 0; } g_gs;
     FILE *g_gpuDump = nullptr;
-    uint32_t g_gpuDumpFrames = 0;
+    uint32_t g_gpuDumpFrames = 0, g_gpuDumpHeader = 0;
+    std::set<uint32_t> g_gpuDumpExtra;
     uint32_t g_firstDrawFrame = 0;
     FILE *g_frames = nullptr;
     // other I/O: remembered values
@@ -67,8 +69,56 @@ namespace
 
     std::map<uint32_t, std::pair<Fn, const char *>> g_overrides;
 
+    std::vector<const ModuleDesc *> &modules()
+    {
+        static std::vector<const ModuleDesc *> m;
+        return m;
+    }
+    const ModuleDesc *g_active = nullptr; // the module whose base is set and still matches
+
+    uint32_t phys(uint32_t a) { return a & 0x1FFFFFu; }
+
+    bool module_matches(const ModuleDesc *m, uint32_t base)
+    {
+        for (unsigned k = 0; k < m->nident; ++k)
+            if (rd32(base + m->ident[k][0]) != m->ident[k][1])
+                return false;
+        return true;
+    }
+    // a call into a lifted module: the active one's range, or a module recognised at its entry (offset 0)
+    const FuncEntry *find_module(uint32_t a)
+    {
+        auto lookup = [](const ModuleDesc *m, uint32_t off) -> const FuncEntry * {
+            const FuncEntry *b = m->table, *e = m->table + m->count;
+            const FuncEntry *it = std::lower_bound(b, e, off, [](const FuncEntry &f, uint32_t v) { return f.addr < v; });
+            return (it != e && it->addr == off) ? it : nullptr;
+        };
+        if (g_active)
+        {
+            const uint32_t base = *g_active->base;
+            if (phys(a) >= phys(base) && phys(a) < phys(base) + g_active->size)
+            {
+                if (phys(a) == phys(base) && !module_matches(g_active, base))
+                    g_active = nullptr; // another module loaded there
+                else
+                    return lookup(g_active, phys(a) - phys(base));
+            }
+        }
+        for (const ModuleDesc *m : modules())
+            if (module_matches(m, a))
+            {
+                *m->base = a;
+                g_active = m;
+                rt_log("module %s recognised at %08x (%u bytes, %u entries)", m->name, a, m->size, m->count);
+                return lookup(m, 0);
+            }
+        return nullptr;
+    }
+
     const FuncEntry *find(uint32_t a)
     {
+        if ((a & 0x1FFFFFFFu) < 0x800000u) a = 0x80000000u | (a & 0x1FFFFFu); // RAM through any segment
+        if (a < 0x80010000u || a >= 0x800DB800u) return nullptr;
         const FuncEntry *b = game_table, *e = game_table + game_table_size;
         const FuncEntry *it = std::lower_bound(b, e, a, [](const FuncEntry &f, uint32_t v) { return f.addr < v; });
         return (it != e && it->addr == a) ? it : nullptr;
@@ -159,8 +209,16 @@ namespace
             g_firstDrawFrame = g_frame ? g_frame : 1;
             rt_log("first draw primitive: GP0 %08x in frame %u", p[0], g_frame);
         }
-        if (g_gpuDump && g_gpuDumpFrames < 8)
+        // the first 8 frames that draw, and the frames NSOD_GP0FRAMES lists
+        const uint32_t cur = g_frame + 1;
+        if (g_gpuDump && (g_gpuDumpFrames < 8 || g_gpuDumpExtra.count(cur)))
         {
+            if (g_gpuDumpHeader != cur)
+            {
+                g_gpuDumpHeader = cur;
+                if (g_gpuDumpExtra.count(cur) == 0) ++g_gpuDumpFrames;
+                std::fprintf(g_gpuDump, "frame %u\n", cur);
+            }
             std::fprintf(g_gpuDump, "  ");
             for (size_t i = 0; i < p.size() && i < 16; ++i) std::fprintf(g_gpuDump, "%08x ", p[i]);
             std::fprintf(g_gpuDump, "\n");
@@ -307,15 +365,24 @@ namespace
         g_inIrq = false;
     }
 
+    // NSOD_PAD="from-to:mask,..." holds buttons on port 1 over frame ranges. mask bits (psx-spx "Controllers"):
+    // 0001 Select, 0008 Start, 0010 Up, 0020 Right, 0040 Down, 0080 Left, 0100 L2, 0200 R2, 0400 L1, 0800 R1,
+    // 1000 Triangle, 2000 Circle, 4000 Cross, 8000 Square
+    struct PadPress { uint32_t from, to, mask; };
+    std::vector<PadPress> g_padScript;
+
     void pad_vblank()
     {
+        uint32_t held = 0;
+        for (const PadPress &p : g_padScript)
+            if (g_frame >= p.from && g_frame <= p.to) held |= p.mask;
         for (int k = 0; k < 2; ++k)
             if (g_padStarted && g_padBuf[k])
             {
-                wr8(g_padBuf[k] + 0, k == 0 ? 0x00 : 0xFF); // port 1: a digital pad, nothing pressed; port 2: none
+                wr8(g_padBuf[k] + 0, k == 0 ? 0x00 : 0xFF); // port 1: a digital pad; port 2: none
                 wr8(g_padBuf[k] + 1, 0x41);
-                wr8(g_padBuf[k] + 2, 0xFF);
-                wr8(g_padBuf[k] + 3, 0xFF);
+                wr8(g_padBuf[k] + 2, k == 0 ? ~held & 0xFF : 0xFF);        // buttons are active low
+                wr8(g_padBuf[k] + 3, k == 0 ? ~(held >> 8) & 0xFF : 0xFF);
             }
     }
 
@@ -333,12 +400,6 @@ namespace
             std::fprintf(g_frames, "  stack:");
             for (uint32_t i = 0; i < g_fnDepth && i < 1024; ++i) std::fprintf(g_frames, " %08x", g_fnStack[i]);
             std::fprintf(g_frames, "\n");
-        }
-        if (g_gpuDump && g_gs.words)
-        {
-            ++g_gpuDumpFrames;
-            if (g_gpuDumpFrames < 8)
-                std::fprintf(g_gpuDump, "frame %u\n", g_frame + 1);
         }
         g_gs = GpuFrameStats{};
         if (g_frame >= g_frameLimit)
@@ -370,11 +431,70 @@ void rt_events(Ctx *c)
 
 // ---- I/O -----------------------------------------------------------------------------------------------------------
 static Ctx *g_ctx;
+
+// ---- debugging: store watch (NSOD_WATCH=lo-hi) ---------------------------------------------------------------------
+uint32_t g_watchLo = 0, g_watchLen = 0;
+void rt_watch(uint32_t a, uint32_t v, int size)
+{
+    static int n = 0;
+    uint32_t old = 0;
+    std::memcpy(&old, host_ptr(a), size); // called before the store: log only changes
+    const uint32_t mask = size == 4 ? 0xFFFFFFFFu : (1u << (8 * size)) - 1;
+    if (((old ^ v) & mask) == 0) return;
+    if (n++ < 300)
+        rt_log("watch: store%d %08x <- %08x, was %08x (fn %08x, ra %08x)", size * 8, a, v & mask, old & mask,
+               g_ctx ? g_ctx->fn : 0, g_ctx ? g_ctx->r[31] : 0);
+}
+
+uint32_t g_breakFn = 0xFFFFFFFFu;
+void rt_break_hit(Ctx *c)
+{
+    static int n = 0;
+    if (n++ >= 12) return;
+    static const char *names[32] = {"zr", "at", "v0", "v1", "a0", "a1", "a2", "a3", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7",
+                                    "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "t8", "t9", "k0", "k1", "gp", "sp", "fp", "ra"};
+    std::string out;
+    char b[160];
+    for (int r = 1; r < 32; ++r)
+    {
+        const uint32_t v = c->r[r];
+        std::snprintf(b, sizeof b, "\n    %s=%08x", names[r], v);
+        out += b;
+        if (host_ptr(v) && (v & 3) == 0 && (v & 0x1FFFFFFFu) >= 0x10000u)
+        {
+            std::snprintf(b, sizeof b, "  -> %08x %08x %08x %08x %08x %08x", rd32(v), rd32(v + 4), rd32(v + 8), rd32(v + 12),
+                          rd32(v + 16), rd32(v + 20));
+            out += b;
+        }
+    }
+    rt_log("break at %08x (hit %d):%s", g_breakFn, n, out.c_str());
+}
+
 static void io_note(const char *what, uint32_t a, uint32_t v, int size)
 {
     const uint64_t key = ((uint64_t)(what[0]) << 40) | a;
     if (g_ioSeen.insert(key).second)
         rt_log("io %s %08x size %d value %08x (fn %08x)", what, a, size, v, g_ctx ? g_ctx->fn : 0);
+    // the first access to unmapped space (past RAM's mirrors, past the 1 KB scratchpad): registers and calls
+    static bool dumped = false;
+    if (!dumped && g_ctx && (a < 0x1F000000u || (a >= 0x1F800400u && a < 0x1F801000u)))
+    {
+        dumped = true;
+        static const char *names[32] = {"zr", "at", "v0", "v1", "a0", "a1", "a2", "a3", "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7",
+                                        "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "t8", "t9", "k0", "k1", "gp", "sp", "fp", "ra"};
+        std::string regs, calls;
+        char b[32];
+        for (int r = 0; r < 32; ++r) { std::snprintf(b, sizeof b, " %s=%08x", names[r], g_ctx->r[r]); regs += b; }
+        for (uint32_t k = 0; k < g_fnDepth && k < 1024; ++k) { std::snprintf(b, sizeof b, " %08x", g_fnStack[k]); calls += b; }
+        rt_log("unmapped access: registers%s", regs.c_str());
+        rt_log("unmapped access: calls%s", calls.c_str());
+        if (FILE *f = std::fopen((g_outDir + "/ram_at_unmapped.bin").c_str(), "wb")) // scratch output, not for the repo
+        {
+            std::fwrite(g_ram, 1, kRamSize, f);
+            std::fwrite(g_scratch, 1, sizeof g_scratch, f);
+            std::fclose(f);
+        }
+    }
 }
 
 uint32_t io_read(uint32_t a, int size)
@@ -401,9 +521,22 @@ uint32_t io_read(uint32_t a, int size)
     return v;
 }
 
+uint32_t g_ioTrace = 0; // debugging: NSOD_IOTRACE=addr logs writes to that register with the call stack
+
 void io_write(uint32_t a, uint32_t v, int size)
 {
     const uint32_t p = a & 0x1FFFFFFFu;
+    if (p == g_ioTrace)
+    {
+        static int n = 0;
+        if (n++ < 40)
+        {
+            std::string calls;
+            char b[16];
+            for (uint32_t k = 0; k < g_fnDepth && k < 1024; ++k) { std::snprintf(b, sizeof b, " %08x", g_fnStack[k]); calls += b; }
+            rt_log("iotrace: %08x <- %08x, calls%s", p, v, calls.c_str());
+        }
+    }
     if (p == 0x1F801070) { g_istat &= v; return; }
     if (p == 0x1F801074) { g_imask = v; return; }
     if (p >= 0x1F801080 && p < 0x1F8010F0)
@@ -431,6 +564,16 @@ void io_write(uint32_t a, uint32_t v, int size)
 }
 
 // ---- dispatcher ----------------------------------------------------------------------------------------------------
+static void deliver_event(Ctx *c, uint32_t cls, uint32_t spec)
+{
+    for (auto &e : g_events)
+        if (e.enabled && e.cls == cls && e.spec == spec)
+        {
+            if (e.mode == 0x2000) e.ready = true;
+            else if (e.func) { Ctx s = *c; rt_call(c, e.func); *c = s; }
+        }
+}
+
 static void bios(Ctx *c, uint32_t table, uint32_t n);
 
 void rt_call(Ctx *c, uint32_t target)
@@ -438,6 +581,7 @@ void rt_call(Ctx *c, uint32_t target)
     if (target == 0xA0 || target == 0xB0 || target == 0xC0)
     {
         bios(c, target, c->r[9]);
+        c->ret = c->r[31];
         return;
     }
     if (!g_overrides.empty())
@@ -446,18 +590,22 @@ void rt_call(Ctx *c, uint32_t target)
         if (o != g_overrides.end())
         {
             o->second.first(c);
+            c->ret = c->r[31];
             return;
         }
     }
-    if (const FuncEntry *f = find(target))
+    const FuncEntry *f = find(target);
+    if (!f) f = find_module(target);
+    if (f)
     {
-        const uint32_t prev = c->fn;
-        c->fn = target;
         f->fn(c);
-        c->fn = prev;
         return;
     }
-    rt_log("FATAL: call or jump to %08x (no function there), from fn %08x, ra %08x", target, c->fn, c->r[31]);
+    std::string calls;
+    char b[16];
+    for (uint32_t k = 0; k < g_fnDepth && k < 1024; ++k) { std::snprintf(b, sizeof b, " %08x", g_fnStack[k]); calls += b; }
+    rt_log("FATAL: call or jump to %08x (no function there), from fn %08x, ra %08x, ret %08x, calls%s", target, c->fn,
+           c->r[31], c->ret, calls.c_str());
     stop(3);
 }
 
@@ -526,13 +674,13 @@ static void bios(Ctx *c, uint32_t table, uint32_t n)
     case 0xA044: return; // FlushCache: nothing cached here
     case 0xA049: gp0_write(a0); return;
     case 0xA070: case 0xA072: return; // _bu_init, _96_remove
-    case 0xB007: // DeliverEvent(class, spec)
-        for (auto &e : g_events)
-            if (e.enabled && e.cls == a0 && e.spec == a1)
-            {
-                if (e.mode == 0x2000) e.ready = true;
-                else if (e.func) { Ctx s = *c; rt_call(c, e.func); *c = s; }
-            }
+    case 0xB007: deliver_event(c, a0, a1); return; // DeliverEvent(class, spec)
+    // Memory card (psx-spx "BIOS Memory Card Functions"): no card is inserted. _card_info / _card_load answer
+    // with the SwCARD event EvSpTIMOUT, which is what the kernel reports for an empty slot.
+    case 0xA0AB: case 0xA0AC:
+        rt_log("card %s(port %02x): no card", n == 0xAB ? "_card_info" : "_card_load", a0);
+        deliver_event(c, 0xF4000001u, 0x0100u);
+        v0 = 1;
         return;
     case 0xB008: g_events.push_back({a0, a1, a2, a3, false, false}); v0 = 0xF1000000u | (uint32_t)(g_events.size() - 1); return;
     case 0xB009: v0 = 1; return;
@@ -559,6 +707,8 @@ static void bios(Ctx *c, uint32_t table, uint32_t n)
         stop(5);
     }
 }
+
+void rt_register_module(const ModuleDesc *m) { modules().push_back(m); }
 
 void rt_override(uint32_t addr, Fn fn, const char *name) { g_overrides[addr] = {fn, name}; }
 
@@ -614,6 +764,44 @@ int main(int argc, char **argv)
         wr32(0x874 + 4 * k, 0x2000 + 0x80 * k);
         if (k < 0x80) wr32(0x674 + 4 * k, 0xA000 + 0x80 * k);
     }
+    if (const char *w = std::getenv("NSOD_WATCH"))
+    {
+        unsigned lo = 0, hi = 0;
+        if (std::sscanf(w, "%x-%x", &lo, &hi) == 2 && hi > lo)
+        {
+            g_watchLo = lo & 0x1FFFFFFFu;
+            g_watchLen = hi - lo;
+            rt_log("watching stores to %08x-%08x", g_watchLo, g_watchLo + g_watchLen);
+        }
+    }
+    if (const char *b = std::getenv("NSOD_BREAK")) g_breakFn = (uint32_t)std::strtoul(b, nullptr, 16);
+    if (const char *gf = std::getenv("NSOD_GP0FRAMES"))
+        for (const char *q = gf; *q;)
+        {
+            char *e = nullptr;
+            const unsigned long f = std::strtoul(q, &e, 10);
+            if (e == q) break;
+            g_gpuDumpExtra.insert((uint32_t)f);
+            q = *e ? e + 1 : e;
+        }
+    if (const char *ps = std::getenv("NSOD_PAD"))
+    {
+        std::string all = ps;
+        size_t at = 0;
+        while (at < all.size())
+        {
+            size_t end = all.find(',', at);
+            if (end == std::string::npos) end = all.size();
+            unsigned from = 0, to = 0, mask = 0;
+            if (std::sscanf(all.substr(at, end - at).c_str(), "%u-%u:%x", &from, &to, &mask) == 3)
+            {
+                g_padScript.push_back({from, to, mask});
+                rt_log("pad script: frames %u-%u hold %04x", from, to, mask);
+            }
+            at = end + 1;
+        }
+    }
+    if (const char *t = std::getenv("NSOD_IOTRACE")) g_ioTrace = (uint32_t)std::strtoul(t, nullptr, 16) & 0x1FFFFFFFu;
     static Ctx ctx;
     Ctx *c = &ctx;
     g_ctx = c;

@@ -189,7 +189,7 @@ def exe_header(data):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cue")
-    ap.add_argument("cmd", choices=["tracks", "ls", "exe", "sectors", "dump"])
+    ap.add_argument("cmd", choices=["tracks", "ls", "exe", "sectors", "dump", "wadmods"])
     ap.add_argument("args", nargs="*")
     a = ap.parse_args()
     disc = Disc(a.cue)
@@ -243,6 +243,26 @@ def main():
             print("mode", k[0], "form", k[1], "submode bits(video=2,audio=4,data=8)", k[2], ":", v)
         for (p, s), v in sorted(per_file.items()):
             print(f"form2 in {p}: submode {s:#x} x{v}")
+    elif a.cmd == "wadmods":
+        # the code module (<name>.bin + <name>.rel) of every WADS/*.WAD, written OUTSIDE the repository
+        out = a.args[0]
+        here = os.path.abspath(os.path.dirname(__file__) + "/..")
+        if os.path.abspath(out).lower().startswith(here.lower()):
+            sys.exit("refusing to write game data inside the repository")
+        os.makedirs(out, exist_ok=True)
+        for e in disc.walk():
+            if e["dir"] or not e["path"].upper().startswith("/WADS/"):
+                continue
+            b = disc.read_extent(e["lba"], e["size"])
+            n = struct.unpack_from("<I", b, 0)[0]
+            data = 8 + 64 * n
+            for k in range(n):
+                size, off = struct.unpack_from("<II", b, 8 + 64 * k)
+                name = b[16 + 64 * k:16 + 64 * k + 56].split(b"\x00")[0].decode("latin-1")
+                if name.lower().endswith((".bin", ".rel")):
+                    with open(os.path.join(out, name.lower()), "wb") as f:
+                        f.write(b[data + off:data + off + size])
+        print(f"modules written to {out}")
     elif a.cmd == "dump":
         name, out = a.args
         here = os.path.abspath(os.path.dirname(__file__) + "/..")
