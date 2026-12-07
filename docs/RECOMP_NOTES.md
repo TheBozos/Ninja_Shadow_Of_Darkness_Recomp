@@ -818,3 +818,52 @@ end's OPTIONS menu.
   through video.ini, and the pause menu at other resolutions.
 - Cheats over a whole level played by a person: a death with infinite lives, health raised during a boss.
 - Whether 9 is the most the game itself gives of each item.
+
+## 13. Memory card saves (2026-12-07)
+
+The game saves in the shop (SAVE GAME) and loads from the title menu (LOAD GAME). It also reads its save at boot,
+for its settings and high scores. BozoEngine answers the card (runtime/ps1/memcard.cpp) over a card image.
+
+### How the game uses the card
+- No card code in NINJA.EXE. The front end's module (delfront) and the shop's each link their own copy of the card
+  library, with stubs to the BIOS:
+  - `open`, `read`, `write`, `close`, `format`, `firstfile`, `nextfile` (B0:32, 34, 35, 36, 41, 42, 43);
+  - `_card_info`, `_card_load` (A0:AB, AC);
+  - `_card_write`, `_new_card` (B0:4E, 50).
+- Events: it opens eight events, the SwCARD (F4000001h) and HwCARD (F0000011h) classes, each with EvSpIOE, EvSpERROR,
+  EvSpTIMOUT and EvSpNEW, in mode 2000h. A wait tests the four events of one class, for up to 200 VBlanks.
+  - The card's state: `_card_info`, then a wait on SwCARD. EvSpNEW clears the card (`_new_card`, then
+    `_card_write(port, 63, 0)` and a wait on HwCARD). Then `_card_load` and a wait on SwCARD. EvSpTIMOUT means no
+    card.
+- The file: `bu00:BASLUS-00435-NINJA` and two spaces, one block. Everything is synchronous:
+  - Reading: `open(name, 1)`, `read` of the 512-byte header ("SC", then 11h and 1 at bytes 2-3: one icon frame, one
+    block), then `read` of the 2,048 bytes of data.
+  - Writing: `open(name, 2)`. When the file is not there, `open(name, 10200h)` creates it with one block. Then
+    `write` the header and `write` the data.
+  - Free space: `firstfile("bu00:*")` / `nextfile`, 15 blocks less the files' (size + 8191) / 8192. The card is
+    full at 0.
+- The save holds the high scores, the cash, the smoke bombs, the smart bombs, the power, the level and the weapon.
+  Loading continues at the level after the shop it was saved in.
+
+### The port
+- `--memcard FILE` puts a card image in slot 1, and `--no-memcard` leaves the slot empty. A shown window defaults to
+  memcard1.mcd in the working folder (where video.ini goes). A headless or hidden run has no card unless it asks, so
+  `tests/check_port.sh` is unchanged.
+- With a card the front end skips its warning screen. A pad script written for the no-card menus lands elsewhere:
+  with a card, Start on PRESS START opens the menu, and Start again picks START GAME.
+
+### Checked (headless, `PS1_PAD`, PNGs, on a card image in scratch)
+- At boot, with an empty card: CHECKING THE MEMORY CARD, then PRESS START (no warning).
+- In the shop (started with `PS1_POKE` of the start level, 11h, each frame from 650 to 770):
+  - SAVE GAME, "would you like to create a savegame file", YES: the file is created and both writes complete;
+  - GAME SAVED OK, and the image is a 128 KiB card with the file.
+- In the title menu, LOAD GAME, YES: the save is read ("Restored data from savegame struct ok"), and the game
+  continues at the cemetery (level 1, the one after the shop that followed the forest).
+- A second save over the first: the overwrite question, then GAME SAVED OK.
+- In the dialogs, YES or NO is selected when it is white; the purple one is not.
+- `tests/check_port.sh`: both baselines unchanged. The engine's tests pass (81, with the memory card test).
+
+### Not verified
+- In a visible window, played by a person.
+- A card from an emulator, a full card, a card taken out during a save, the card in slot 2.
+- The "new card" path (EvSpNEW, then the card cleared), which BozoEngine never answers.

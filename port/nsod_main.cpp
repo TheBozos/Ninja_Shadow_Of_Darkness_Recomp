@@ -7,7 +7,7 @@
 // runs the disc from its boot program, headless or in the window.
 //
 //   nsod <game .cue> [--window] [--hidden] [--mute] [--soft-picture] [--widescreen] [--no-intro] [--out DIR] [--frames N]
-//        [--wav FILE]
+//        [--wav FILE] [--memcard FILE | --no-memcard]
 //     --window   in BozoEngine's window (built with NSOD_WINDOW); otherwise headless
 //     --no-intro NINJA.EXE at once (no boot program, no movies): the regression tests' start
 //     --hidden   the window never shown (a test run)
@@ -18,10 +18,14 @@
 //     --soft-picture  (window) show the soft backend's 1x picture instead of drawing at the window's resolution
 //     --widescreen    (window) 16:9 from the start (otherwise the player's video.ini; the Video tab switches it)
 //     --wav FILE the sound into a WAV file (44.1 kHz stereo; a scratch file)
+//     --memcard FILE  the memory card in slot 1: a raw 128 KiB card image, as emulators keep them (created at the first
+//                save). Default: none headless or hidden (the tests), memcard1.mcd beside video.ini in a shown window.
+//     --no-memcard    no memory card, also in a shown window
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -30,6 +34,7 @@
 #include "bozo/ps1/ps1.h"
 #include "nsod_menu.h"
 #ifdef NSOD_WINDOW
+#include "bozo/app/app.h"
 #include "bozo/app/video_settings.h"
 #include "bozo/ps1/scene.h"
 #include "bozo/ps1/window.h"
@@ -46,6 +51,15 @@ extern const unsigned boot_routed_size;
 
 namespace
 {
+    std::string defaultMemcard()
+    {
+#ifdef NSOD_WINDOW
+        const std::filesystem::path &dir = bozo::app::userDirectory();
+        if (!dir.empty()) return (dir / "memcard1.mcd").string();
+#endif
+        return "memcard1.mcd";
+    }
+
     // SLUS_004.35 (port/natives_boot.txt)
     void bindBoot()
     {
@@ -149,7 +163,8 @@ int main(int argc, char **argv)
     gameLibspu.transferCallback = 0x80069b14u;
     gameLibspu.sampleNotes = 0x80069b74u;
     bool window = false, hidden = false, mute = false, softPicture = false, intro = true, widescreen = false;
-    std::string captureDir, captureFrames, wavPath;
+    std::string captureDir, captureFrames, wavPath, memcard;
+    bool noMemcard = false;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -160,6 +175,8 @@ int main(int argc, char **argv)
         else if (a == "--no-intro") intro = false;
         else if (a == "--widescreen") widescreen = true;
         else if (a == "--wav" && i + 1 < argc) wavPath = argv[++i];
+        else if (a == "--memcard" && i + 1 < argc) memcard = argv[++i];
+        else if (a == "--no-memcard") noMemcard = true;
         else if (a == "--out" && i + 1 < argc) options.outDir = argv[++i];
         else if (a == "--frames" && i + 1 < argc) options.frameLimit = (uint32_t)std::strtoul(argv[++i], nullptr, 10);
         else if (a == "--capture" && i + 2 < argc)
@@ -176,7 +193,7 @@ int main(int argc, char **argv)
     }
     if (options.cue.empty())
     {
-        std::fprintf(stderr, "usage: nsod <game .cue> [--window] [--hidden] [--mute] [--soft-picture] [--widescreen] [--no-intro] [--out DIR] [--frames N] [--wav FILE]\n");
+        std::fprintf(stderr, "usage: nsod <game .cue> [--window] [--hidden] [--mute] [--soft-picture] [--widescreen] [--no-intro] [--out DIR] [--frames N] [--wav FILE] [--memcard FILE | --no-memcard]\n");
         return 2;
     }
     bozo::ps1::Program boot, game;
@@ -202,6 +219,13 @@ int main(int argc, char **argv)
     // The port's cheats at each VBlank, and its Exit to desktop (the pause menu, the Game tab: port/nsod_menu.cpp)
     options.onVBlank = [](uint64_t, const bozo::ps1::Picture &) { nsod::menuVBlank(); };
     options.stop = &nsod::quitRequested();
+    // The memory card (BozoEngine's runtime/ps1/memcard.cpp): the player's saves. A test run has none unless it asks,
+    // so its frames are those of a console with no card.
+    if (!noMemcard)
+    {
+        if (memcard.empty() && window && !hidden) memcard = defaultMemcard();
+        options.memoryCard[0] = memcard;
+    }
     bozo::audio::WavWriter wav;
     if (!wavPath.empty())
     {
