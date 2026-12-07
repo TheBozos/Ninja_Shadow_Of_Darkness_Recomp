@@ -425,6 +425,7 @@ void rt_events(Ctx *c)
     raise_irq(0);
     g_gpustat ^= 0x80000000u;
     pad_vblank();
+    libcd_vblank();
     end_frame(c);
     deliver_irq(c);
 }

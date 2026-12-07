@@ -174,6 +174,7 @@ uint32_t gte_state_hash();
 // Native answers to guest functions (src/overrides.txt): looked up by rt_call before the lifted code
 void rt_override(uint32_t addr, Fn fn, const char *name);
 void libcd_install(); // libcd.cpp
+void libcd_vblank();  // libcd.cpp: the drive's play position, reports
 
 // A level code module lifted at offset 0 (tools/nsod_lift_module.py): found at run time where the game calls it
 struct ModuleDesc

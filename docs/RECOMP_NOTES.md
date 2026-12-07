@@ -323,14 +323,14 @@ Throughput: 600 frames in ~7.7 s headless (-O1, all logging on): faster than rea
 - **GPU**: no VRAM and no rasteriser. GPUSTAT always reports ready, including "ready to send VRAM" (StoreImage
   polls it; without it libgpu waits for its 4-second timeout); GPUREAD returns 0.
 - **CD**: libcd replaced at the function level (CdInit, CdControl/F, CdSync, CdReady, CdRead, CdReadSync): reads
-  are instant copies from the `.bin`. CD-DA play only records the requested track; the play position does not
-  advance and no "data ready/report" interrupts are delivered.
+  are instant copies from the `.bin`. CD-DA as of section 4: the play position did not advance and no reports
+  were delivered. Superseded by the drive model in section 5.
 - **GTE**: our implementation from psx-spx, all commands. Exactness against hardware is **not verified** (no
   reference available in a clean room; the frame hashes only prove determinism, not correctness).
 - **SPU**: register file only (SPUSTAT mirrors SPUCNT); no sound.
 - **Pad**: the BIOS pad buffers are filled each VSync (digital pad on port 1, scripted with `NSOD_PAD`).
 
-### Where it stops
+### Where it stopped (resolved in section 5)
 - With no input: the title menu, waiting for a button (correct behaviour).
 - With scripted Start/Cross presses the menu fades out, then the game waits forever in its CD-audio driver
   (0x800197fc spins in 0x80019904 until the music state machine at 0x80019d20 reaches state 5 or more; it stays
@@ -342,3 +342,44 @@ Throughput: 600 frames in ~7.7 s headless (-O1, all logging on): faster than rea
 ### Not verified
 GTE exactness; timing (everything is checkpoint-paced); anything visual (no rasteriser: GP0 packets are counted
 and dumped, not drawn); audio; the 18 unexecuted level modules; behaviour past the menu.
+
+## 5. Milestone 1: CD-DA drive model, first level (2026-12-07)
+
+The team chose two more milestones on this game before deciding on a PS1 target: (1) CD-DA so a level loads,
+(2) a headless rasteriser. This is (1).
+
+### What the game's CD-audio driver expects (read from 0x80019928, state at 0x80019d20)
+States: 1 seek to the track (CdControlF SeekP to the track's start from a GetTD table), 2 wait for CdSync complete,
+3 GetlocP every frame until the head sits in the track's **pregap (index 0)** for 10 polls, then Play, 4 GetlocP
+until **index 1** (the track proper), 0 volume fade in or out, 5 playing: CdReady(1) returns drive **reports**,
+and a report whose track number is past the wanted one means the track ended (fade out, replay). The menu exit
+(0x800197fc) waits for state 5 or more before stopping the music, so a drive that never moves blocks the game.
+
+### The model (`src/libcd.cpp`, psx-spx "CDROM Controller")
+- Commands that take a position (Play, SeekL/SeekP, ReadN/ReadS) move the head there (libcd sends Setloc first).
+  Before, SeekP ignored its position and GetlocP reported wherever the last file read had left the head.
+- GetlocP: track (owning its 150-sector pregap), index 0 in the pregap / 1 after, position relative to INDEX 01
+  (counting down in the pregap), absolute position.
+- While playing, the head moves 75 sectors a second (1.25 per NTSC VSync). AutoPause stops at the next track's
+  start (CdReady then gives CdlDataEnd). Report mode queues a report every 10 sectors (stat, track, index,
+  absolute or relative MSF alternately, peak 0); CdReady(…) returns it as CdlDataReady, else CdlNoIntr.
+- Approximations: report cadence and abs/rel alternation are by LBA, not by the MSF sector field; no seek time;
+  peak levels are 0 (no audio); CdReady mode 0 is answered like mode 1.
+
+### Result
+- No input: the menu as before (the 600-frame baseline changed from frame 160, where the driver now sees a
+  moving head).
+- Scripted pad (Start, then Start / Cross through the menus): the new-game choice at frame ~790 loads
+  `DELCOMBO\forest.JIZ` and `WADS\FOREST.WAD`; the **forest module** is recognised at 0x001695b0 and runs
+  ("forest init function...!"), its data loads, level music plays (track 27), and the **level runs**: from frame
+  ~946, ~376 polygons + 17 sprites per drawn frame at 30 fps, ~3,550 GTE ops per drawn frame, 1,450 frames idle
+  with no stop.
+- Input reaches gameplay: holding directions and pressing attack/jump changes the polygon count (250-390 as the
+  view moves) and produces bursts of 65-169 sprites (effects); 2,400 frames, no stop. Whether the moves are the
+  right ones cannot be judged until frames are drawn (milestone 2).
+- `tests/check_spike.sh` now runs two scenarios with baselines: `menu` (600 frames, no input) and `level`
+  (1,500 frames, scripted pad into the forest level). Both reproduce exactly.
+
+### Still not verified
+The other 17 level modules (only `delfront` and `forest` have run); end-of-track handling over a full track
+length; GTE exactness; anything visual; audio.
