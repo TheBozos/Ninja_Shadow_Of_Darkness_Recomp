@@ -559,10 +559,12 @@ their arguments and the registers they write:
 - **Long runs.** Two 24,000-frame soaks (about 6 min 40 s of game time; random input, seeds 0 and 1): no fatal
   error. Seed 0's WAV has no clipped samples. Its music stopped at about 210 s, before the end-of-track fix above;
   the fix was checked on the frame of the second Play, not by a second soak.
+- **Heard.** The user listened to a 233 s WAV of the forest level (through the track's end and its second Play)
+  and judged it right: music, effects and the restart (2026-12-07).
 - **`tests/check_port.sh` stopped after the first scenario that differed** (`diff | head` under `pipefail`). Fixed.
 
 ### Not verified
-- Heard by a person, or compared with a console. The CD volume (0x3FFF, about half scale) against the effects' level
+- Compared with a console. The CD volume (0x3FFF, about half scale) against the effects' level
   is as libcd sets it, not measured.
 - Timing within a frame: a key on takes effect at the next VBlank's samples (up to 16.7 ms later than on the console).
 - Reverb (the game sets only its work area address), noise and pitch modulation: not used here, not played.
