@@ -9,6 +9,11 @@
 #include <string>
 #include <vector>
 
+namespace bozo::state
+{
+    class Archive;
+}
+
 namespace nsod
 {
     // A setting the Video page shows: its name, its values, the current one.
@@ -36,4 +41,7 @@ namespace nsod
     std::atomic<bool> &quitRequested();
     // The settings window's Cheats and Game tabs (the window's build).
     void registerTabs();
+    // Save states: the port's pages (the one open, its row, the buttons it last saw). The cheats are the player's
+    // settings, not the game's state: a load keeps them.
+    void serializeMenu(bozo::state::Archive &a);
 }

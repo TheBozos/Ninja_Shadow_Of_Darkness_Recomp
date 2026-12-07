@@ -21,6 +21,7 @@
 #include "bozo/ps1/ps1.h"
 #include "bozo/ps1/recomp.h"
 #include "bozo/ps1/scene.h"
+#include "bozo/state.h"
 
 #include <algorithm>
 #include <cstring>
@@ -652,6 +653,13 @@ namespace nsod
     }
 
     std::atomic<bool> &quitRequested() { return g_quit; }
+
+    void serializeMenu(bozo::state::Archive &a)
+    {
+        int page = static_cast<int>(g_page);
+        bozo::state::fields(a, page, g_row, g_before, g_feBefore, g_pageFront, g_feWait);
+        g_page = static_cast<Page>(page);
+    }
 
     void registerTabs()
     {

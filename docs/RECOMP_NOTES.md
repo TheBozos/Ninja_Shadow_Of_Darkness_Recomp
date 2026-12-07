@@ -867,3 +867,32 @@ for its settings and high scores. BozoEngine answers the card (runtime/ps1/memca
 - In a visible window, played by a person.
 - A card from an emulator, a full card, a card taken out during a save, the card in slot 2.
 - The "new card" path (EvSpNEW, then the card cleared), which BozoEngine never answers.
+
+## 14. Save states (2026-12-07)
+
+BozoEngine's PS1 runtime saves the whole game state at the end of a VSync call (docs/ps1-target.md section 3,
+"Save states"). The port adds:
+- In a shown window: F6 picks the slot, F5 saves it, F7 loads it, and F2 has a Save states tab. The files are in the
+  user folder's `states/`.
+- `--save-at N FILE` saves a state at the first VSync from VBlank N on. `--load-state FILE` starts the run from a
+  state. Both are for tests; FILE goes in scratch.
+- Its own section, `nsod.menu`: which of the port's pages is open, its row, and the buttons it last saw. The cheats are
+  the player's settings, not the game's state, so a load keeps them as they are.
+- A state is tagged `SLUS-00435`: a state of another game is refused. The memory card is not part of a state.
+
+### Checked (headless)
+A state was saved, then loaded in a new process, and the per-frame records after it were compared with the run that
+saved it (RAM, scratchpad, GTE, picture memory, sound hashes, checkpoints, the running function):
+
+| Where | Saved at VBlank | Calls deep | VBlanks compared | Different |
+|---|---|---|---|---|
+| The forest level (`tests/check_port.sh`'s pad script) | 1201 | 4 | 299 | 0 |
+| The front end (delfront, a code module) | 500 | 7 | 200 | 0 |
+| The boot program's first movie (MDEC, stream, XA) | 301 | 3 | 1199 | 0 |
+
+`tests/check_port.sh`: both baselines unchanged.
+
+### Not verified
+- F5, F7 and the Save states tab in a visible window.
+- A state saved in one program and loaded after the boot program's LoadExec into the other. The runtime finds the
+  program by its file on the disc, but this was not tried.
