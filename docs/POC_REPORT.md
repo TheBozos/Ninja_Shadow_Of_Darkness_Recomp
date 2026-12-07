@@ -96,3 +96,18 @@ BIOS) and **comparable on graphics**: a new GPU renderer is required either way.
 These answer the two "unknown or large" items (GTE exactness, GPU renderer scope) cheaply before committing to
 engine integration. If both come out clean, build the real PS1 target with this game as its first title. If
 the GPU work looks much larger than estimated, stop here: the CPU side is proven either way.
+
+## Update after the two milestones (2026-12-07)
+Both milestones from the recommendation are done (`RECOMP_NOTES.md` sections 5 and 6).
+1. **CD-DA drive model**: the game leaves the menu, loads the forest level, runs its module and plays it. Input
+   reaches gameplay.
+2. **Headless rasteriser**: the loading picture, the 3D front end, the menu and the forest level with its HUD are
+   drawn recognisably and coherently.
+
+The two "unknown or large" items now read:
+- **GTE**: no visible error in the front end or in a level. Bit-exactness is still unproven.
+- **GPU renderer**: its semantics are done in a 450-line software rasteriser. The large remaining piece is a
+  production renderer in BozoEngine (accelerated, upscaled, paced), not understanding the PS1 GPU.
+
+By the recommendation's own rule ("if both come out clean, build the real PS1 target with this game first"),
+the next decision is the team's: build the PS1 target.

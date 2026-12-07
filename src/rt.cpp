@@ -53,13 +53,15 @@ namespace
     uint32_t g_dma[7][3]; // MADR, BCR, CHCR
     uint32_t g_dpcr = 0x07654321u, g_dicr = 0;
     // GPU
-    uint32_t g_gpustat = 0x1C802000u; // ready for commands, DMA and VRAM reads (bit 27: VRAM is not modelled, GPUREAD gives 0)
+    uint32_t g_gpustat = 0x1C802000u; // ready for commands, DMA and VRAM reads (no GPU timing: always ready)
     std::vector<uint32_t> g_gp0;   // the current packet
     uint32_t g_gp0Need = 0, g_imageWords = 0;
     struct GpuFrameStats { uint32_t words = 0, polys = 0, rects = 0, lines = 0, fills = 0, loads = 0, env = 0, otags = 0; } g_gs;
     FILE *g_gpuDump = nullptr;
     uint32_t g_gpuDumpFrames = 0, g_gpuDumpHeader = 0;
     std::set<uint32_t> g_gpuDumpExtra;
+    std::set<uint32_t> g_pngFrames; // NSOD_PNG
+    bool g_vramPng = false;         // NSOD_VRAMPNG=1
     uint32_t g_firstDrawFrame = 0;
     FILE *g_frames = nullptr;
     // other I/O: remembered values
@@ -230,6 +232,7 @@ namespace
         if (g_imageWords)
         {
             --g_imageWords;
+            gpu_image_word(w);
             return;
         }
         g_gp0.push_back(w);
@@ -252,6 +255,7 @@ namespace
             g_imageWords = (w2 * h2 + 1) / 2;
         }
         gp0_packet(g_gp0);
+        gpu_packet(g_gp0.data(), g_gp0.size());
         g_gp0.clear();
     }
 
@@ -281,8 +285,11 @@ namespace
                 const uint32_t words = mode == 0 ? (bcr & 0xFFFF ? bcr & 0xFFFF : 0x10000) : (bcr & 0xFFFF) * (bcr >> 16);
                 for (uint32_t i = 0; i < words; ++i) gp0_write(rd32(madr + 4 * i));
             }
-            else
-                rt_log("DMA2 GPU to RAM (StoreImage) %08x: VRAM readback, not modelled", madr);
+            else // GPU to RAM blocks (StoreImage): GPUREAD words
+            {
+                const uint32_t words = mode == 0 ? (bcr & 0xFFFF ? bcr & 0xFFFF : 0x10000) : (bcr & 0xFFFF) * (bcr >> 16);
+                for (uint32_t i = 0; i < words; ++i) wr32(madr + 4 * i, gpu_read());
+            }
         }
         else if (ch == 6) // OTC: clear an ordering table (entries link downwards, the last one ends the list)
         {
@@ -391,10 +398,22 @@ namespace
         ++g_frame;
         const uint32_t ramHash = fnv(g_ram, kRamSize);
         if (g_frames)
-            std::fprintf(g_frames, "frame %u ram %08x scratch %08x gte %08x gp0words %u polys %u rects %u lines %u fills %u loads %u otags %u gteops %llu ticks %llu fn %08x\n",
+            std::fprintf(g_frames, "frame %u ram %08x scratch %08x gte %08x gp0words %u polys %u rects %u lines %u fills %u loads %u otags %u gteops %llu ticks %llu fn %08x vram %08x\n",
                          g_frame, ramHash, fnv(g_scratch, sizeof g_scratch), gte_state_hash(), g_gs.words, g_gs.polys, g_gs.rects,
                          g_gs.lines, g_gs.fills, g_gs.loads, g_gs.otags, (unsigned long long)c->gte_ops,
-                         (unsigned long long)c->ticks, c->fn);
+                         (unsigned long long)c->ticks, c->fn, gpu_vram_hash());
+        // NSOD_PNG="201,451": the display area at these frames' VSync (and NSOD_VRAMPNG: all of VRAM), scratch only
+        if (g_pngFrames.count(g_frame))
+        {
+            char name[64];
+            std::snprintf(name, sizeof name, "/frame_%04u.png", g_frame);
+            gpu_write_png((g_outDir + name).c_str(), false);
+            if (g_vramPng)
+            {
+                std::snprintf(name, sizeof name, "/vram_%04u.png", g_frame);
+                gpu_write_png((g_outDir + name).c_str(), true);
+            }
+        }
         if (g_frames && (g_frame % 30 == 0 || g_frame < 3))
         {
             std::fprintf(g_frames, "  stack:");
@@ -507,7 +526,7 @@ uint32_t io_read(uint32_t a, int size)
     else if (p >= 0x1F801080 && p < 0x1F8010F0) v = g_dma[(p - 0x1F801080) >> 4][((p & 0xF) >> 2) % 3];
     else if (p == 0x1F8010F0) v = g_dpcr;
     else if (p == 0x1F8010F4) v = g_dicr;
-    else if (p == 0x1F801810) v = 0; // GPUREAD
+    else if (p == 0x1F801810) v = gpu_read(); // GPUREAD
     else if (p == 0x1F801814) v = g_gpustat;
     else if (p >= 0x1F801100 && p < 0x1F801130 && (p & 0xF) == 0) v = (g_rootCounter[p] += 64) & 0xFFFF;
     else if (p == 0x1F801DAE) v = g_ioMem[0x1F801DAA] & 0x3F; // SPUSTAT mirrors SPUCNT's low bits, never busy
@@ -558,6 +577,7 @@ void io_write(uint32_t a, uint32_t v, int size)
     if (p == 0x1F801814)
     {
         io_note("GP1", p, v, size);
+        gpu_gp1(v);
         return;
     }
     io_note("write", p, v, size);
@@ -776,6 +796,16 @@ int main(int argc, char **argv)
         }
     }
     if (const char *b = std::getenv("NSOD_BREAK")) g_breakFn = (uint32_t)std::strtoul(b, nullptr, 16);
+    if (const char *pf = std::getenv("NSOD_PNG"))
+        for (const char *q = pf; *q;)
+        {
+            char *e = nullptr;
+            const unsigned long f = std::strtoul(q, &e, 10);
+            if (e == q) break;
+            g_pngFrames.insert((uint32_t)f);
+            q = *e ? e + 1 : e;
+        }
+    g_vramPng = std::getenv("NSOD_VRAMPNG") != nullptr;
     if (const char *gf = std::getenv("NSOD_GP0FRAMES"))
         for (const char *q = gf; *q;)
         {

@@ -2,6 +2,7 @@
 // Memory map (psx-spx "Memory Map"): 2 MB RAM mirrored up to 8 MB in KUSEG/KSEG0/KSEG1, 1 KB scratchpad at
 // 0x1F800000, I/O at 0x1F801000-0x1F802FFF. Everything else reads 0 and is logged.
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
@@ -173,6 +174,13 @@ uint32_t gte_state_hash();
 
 // Native answers to guest functions (src/overrides.txt): looked up by rt_call before the lifted code
 void rt_override(uint32_t addr, Fn fn, const char *name);
+// gpu.cpp: VRAM, rasteriser, GPUREAD, display, PNG output
+void gpu_packet(const uint32_t *p, size_t n);
+void gpu_image_word(uint32_t w);
+uint32_t gpu_read();
+void gpu_gp1(uint32_t v);
+uint32_t gpu_vram_hash();
+bool gpu_write_png(const char *path, bool wholeVram);
 void libcd_install(); // libcd.cpp
 void libcd_vblank();  // libcd.cpp: the drive's play position, reports
 

@@ -383,3 +383,39 @@ and a report whose track number is past the wanted one means the track ended (fa
 ### Still not verified
 The other 17 level modules (only `delfront` and `forest` have run); end-of-track handling over a full track
 length; GTE exactness; anything visual; audio.
+
+## 6. Milestone 2: headless rasteriser, first drawn frames (2026-12-07)
+
+`src/gpu.cpp` (~450 lines, written from psx-spx "GPU"): a 1024x512 16-bit VRAM fed with the GP0 packets the
+runtime already splits. It covers:
+- flat / Gouraud / textured polygons (quads as two triangles), lines and polylines, rectangles and sprites;
+- fills, VRAM copies, CPU-to-VRAM loads and VRAM-to-CPU reads (GPUREAD and StoreImage DMA now return pixels);
+- 4/8/15-bit texture pages with CLUTs, the texture window, raw versus modulated texels, the four
+  semi-transparency modes, the mask bit, the drawing area and offset;
+- GP1 display start and mode.
+
+`NSOD_PNG=201,451` writes the display area at those frames' VSync to `frame_NNNN.png` in the run folder, and
+`NSOD_VRAMPNG=1` adds all of VRAM. Scratch only, never committed. The frame record gains a VRAM hash.
+The rasteriser runs every frame; 600 frames still take about 2-8 s headless.
+
+### What the frames show (judged by eye, frames kept in scratch)
+- **Loading picture** (frame 100): the full-screen artwork with its progress bar, correct colours.
+- **3D front end** (frame 201): the courtyard (stone walls, water, a fountain) in coherent perspective, with
+  the semi-transparent title logo blended over it.
+- **Menu** (frame 451): the game's own warning that saves need a formatted memory card (our "no card" answer),
+  font sprites with correct palettes.
+- **Forest level** (frames 1001, 1201): the ninja in the forest with the full HUD (score, lives, items, health
+  bar). After walking right the camera follows past trees and a rock face; depth ordering is right. A later
+  frame shows an item counter going from 3 to 4.
+- VRAM: two 320x240 display buffers on the left, texture pages and palettes on the right.
+
+### What this settles, and what it doesn't
+- **GTE**: geometry from RTPS/RTPT, NCLIP, AVSZ and the lighting ops comes out coherent across the front end and
+  a level: no torn, inside-out or misplaced polygons were seen. That is strong evidence the implementation is
+  right for this game's use. It is not bit-exactness: small errors (a pixel of jitter, a lighting step) would
+  not show at this level of checking.
+- **GPU**: the renderer scope matches the estimate. A software rasteriser of this size draws the game
+  recognisably. Not done: dithering, rectangle texture flips, exact sub-pixel rules, interlace, GPU timing.
+  A production renderer (GPU-accelerated, upscaled, frame-paced) is still the large piece. What is now known is
+  the semantics, which match psx-spx.
+- Still not verified: audio, the other 17 level modules, gameplay beyond a short scripted walk.
