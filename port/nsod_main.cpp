@@ -10,6 +10,7 @@
 //     --hidden   the window never shown (a test run)
 //     --out DIR  the log and per-frame records (a scratch folder)
 //     --frames N stop after N VBlanks
+//     --capture DIR F1,F2...  (window) save the picture presented after those VBlanks as PNG in DIR (scratch)
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -63,6 +64,7 @@ int main(int argc, char **argv)
     options.exe = "NINJA.EXE";
     options.stack = 0x801FFFF0u; // SYSTEM.CNF's STACK
     bool window = false, hidden = false;
+    std::string captureDir, captureFrames;
     for (int i = 1; i < argc; ++i)
     {
         const std::string a = argv[i];
@@ -70,6 +72,11 @@ int main(int argc, char **argv)
         else if (a == "--hidden") hidden = true;
         else if (a == "--out" && i + 1 < argc) options.outDir = argv[++i];
         else if (a == "--frames" && i + 1 < argc) options.frameLimit = (uint32_t)std::strtoul(argv[++i], nullptr, 10);
+        else if (a == "--capture" && i + 2 < argc)
+        {
+            captureDir = argv[++i];
+            captureFrames = argv[++i];
+        }
         else if (options.cue.empty() && a[0] != '-') options.cue = a;
         else
         {
@@ -95,9 +102,19 @@ int main(int argc, char **argv)
         run.title = "Ninja: Shadow of Darkness";
         run.hidden = hidden;
         run.quitAfterFrames = options.frameLimit;
+        run.captureDir = captureDir;
+        for (const char *q = captureFrames.c_str(); *q;)
+        {
+            char *e = nullptr;
+            const unsigned long long f = std::strtoull(q, &e, 10);
+            if (e == q) break;
+            run.captureFrames.push_back(f);
+            q = *e ? e + 1 : e;
+        }
         return bozo::ps1::runWindowed(program, options, run);
 #else
         (void)hidden;
+        (void)captureDir;
         std::fprintf(stderr, "this build has no window (configure with -DNSOD_WINDOW=ON)\n");
         return 2;
 #endif

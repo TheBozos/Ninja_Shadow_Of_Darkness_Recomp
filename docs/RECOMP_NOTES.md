@@ -419,3 +419,75 @@ The rasteriser runs every frame; 600 frames still take about 2-8 s headless.
   A production renderer (GPU-accelerated, upscaled, frame-paced) is still the large piece. What is now known is
   the semantics, which match psx-spx.
 - Still not verified: audio, the other 17 level modules, gameplay beyond a short scripted walk.
+
+## 7. The port on BozoEngine's PS1 target (2026-12-07)
+
+The spike's runtime and lifter moved into BozoEngine as a second machine beside the EE. They are on the branch
+`ps1/target`, which is local and not merged; the engine side is described in its `docs/ps1-target.md`. This
+repository is now a BozoEngine port. The spike (`src/`, `tools/build_spike.sh`, `tests/check_spike.sh`) stays as
+it was, as the reference the port was checked against.
+
+### Building and running
+- `tools/build_port.sh [--window]` does the following:
+  - lifts NINJA.EXE and the 19 level modules from the player's disc into scratch, using the engine's lifter
+    (`tools/ps1/`) and this game's relocation reader (`tools/nsod_lift_modules.py`);
+  - builds `port/nsod_main.cpp` against the engine.
+- The window build needs BozoEngine's SDL3/ImGui sources (`FETCHCONTENT_SOURCE_DIR_SDL3` /
+  `FETCHCONTENT_SOURCE_DIR_IMGUI`, or the network).
+- `nsod <cue> [--window] [--out DIR] [--frames N]`:
+  - headless, the same per-frame records and `PS1_*` debug switches as the spike (`PS1_PAD`, `PS1_PNG`,
+    `PS1_WATCH`, `PS1_BREAK`, `PS1_IOTRACE`);
+  - in the window, the pad comes from the PC's keyboard or gamepad through BozoEngine's bindings.
+- `tests/check_port.sh` checks the menu and level scenarios against `tests/port_baseline_*.txt`, and that no GPU
+  register is reached.
+
+### What the port answers natively (`port/natives.txt`, bound in `port/nsod_main.cpp`)
+- **libcd** (7 functions) and **StartPAD**, as in the spike.
+- **VSync** (0x8005ADA4). A VBlank happens when the game asks for one. The spike instead waited for the game to
+  spin out a budget of 20,000 checkpoints. Over the 1,500-frame level scenario, lifted-code checkpoints fell from
+  30.0M to 7.1M.
+- **libgpu's driver table** (at 0x800684A8; libgpu reads it through the pointer at 0x800684E8). Every libgpu public
+  function reaches the GPU through these entries:
+
+  | Address | Entry |
+  |---|---|
+  | 0x800594CC | queue |
+  | 0x800593A8 | GP1 write |
+  | 0x800593CC | GP1 read-back |
+  | 0x800593E4 | packet |
+  | 0x8005942C | ordering table |
+  | 0x80058F10 | load image |
+  | 0x80059140 | store image |
+  | 0x80058CEC | clear |
+  | 0x80058C08 | ordering-table clear |
+  | 0x80059478 | information |
+  | 0x80059A68 | reset |
+  | 0x80059BB4 | sync |
+  | 0x800597A8 | queue runner |
+  | 0x80058BF0 | status |
+
+  The public functions stay lifted with their bookkeeping. The entries were identified from what each does with
+  its arguments and the registers it writes.
+
+  ResetGraph's type check answers 0, the original GPU. That is what the spike's register model led the game to
+  record.
+
+### Checked
+- **Lift.** The engine's lift of NINJA.EXE and the modules is the spike's, line for line (only the generated
+  headers' first lines differ).
+- **Before the native libgpu/VSync.** The port reproduced the spike's per-frame records exactly (menu and level
+  scenarios).
+- **After them.**
+  - The display pictures at frames 100, 201, 300, 451, 600, 800, 1000, 1200, 1400 and 1500 of the level scenario
+    are byte-identical to the spike's.
+  - No run reaches a GPU or GPU-DMA register.
+  - The records changed (fewer checkpoints, libgpu's queue state in RAM), so the port has its own baselines.
+- **Window, hidden, scripted pad.**
+  - The game runs at 60.0 frames a second, with steady frame times (16.67 ms average, under 19 ms worst).
+  - The window's own captures show the front end, the memory card screens and the forest level with its HUD.
+  - The scripted pad moves the ninja.
+
+### Not verified
+- A person playing with a keyboard or gamepad (the window was never shown). A play-through of the whole forest
+  level.
+- Audio: libspu/libsnd still write to logged register stand-ins, and the target is mute.
