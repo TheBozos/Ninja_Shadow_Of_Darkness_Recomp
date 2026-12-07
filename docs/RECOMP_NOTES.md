@@ -188,3 +188,73 @@ behaviour and debug strings, not from a signature database (none built yet).
 - Timing: VSync callbacks and root counters are used (ChangeClearRCnt, 0x8005ADA4); whether game logic is tied to
   vsync count or measures time is to see in the spike.
 - Formats of the WAD members, JIZ, PPA, PAK.
+
+## 3. What BozoEngine could carry for an R3000A target (2026-12-07)
+
+Read (not edited): `D:\TMB_Recomp\BozoEngine`, version 0.7.8, commit cd3a257 (2026-12-06). Recompiler 3,705
+lines, runtime ~38,000.
+
+### Load-delay rule: measured first, because it shapes the emitter
+`R3000A` loads (and mfc0/mfc2/cfc2) have one delay slot: the next instruction sees the old register. Counted with
+`nsod_mips.py` over the real code ranges: **NINJA.EXE game code: 13,220 loads, 0 cases where the next instruction
+reads the loaded register; its libraries: 1,551 loads, 0 cases.** The boot program: 2,411 loads, 6 cases, all a
+dummy hardware read followed by `lui` into the same register (a write in the delay slot: the slot's value wins,
+which sequential code gives anyway). So the rule for this game can be: **emit loads in order (no delay), and make
+the recompiler refuse (report) any instruction in a load delay slot that reads the loaded register**; if a future
+game has some, emit those few with a saved old value. No general delay modelling needed here.
+
+### Recompiler (`recompiler/src`)
+| File (lines) | What it does | For R3000A |
+|---|---|---|
+| `ops.def` (387), `decoder.*` (389) | R5900 op table and decoder | MIPS I is a subset: reuse the integer ops, branches, jumps, lwl/lwr/swl/swr as they are. **New**: a PS1 profile that rejects the R5900-only ops (64-bit, MMI, FPU, likely branches, LQ/SQ) so data in text is not decoded as code; COP2 = GTE instead of VU0 macro mode (mfc2/cfc2/mtc2/ctc2, lwc2 0x32 / swc2 0x3A, ~22 commands); COP0 `rfe` instead of `eret`. About 150-250 lines. |
+| `elf.*` (290), `program.*` (218) | ELF loading into `Program` | `Program` (image, base, entry, code/data ranges, entries) fits as is. **New**: a PS-X EXE loader (~60 lines; header layout known) and a "relocatable module" loader (WAD member `.bin` at base 0 + its `.rel`). |
+| `analysis.*` (1,033) | function discovery (symbols or from the code), jump tables, extra entries, code pointers in data | Reusable: PS1 executables have no symbols, so its from-the-code path is the one used (`docs/specs/discovery.md`). To check on NINJA.EXE: the data in the text section (the census shows ~11k undecodable words in SLUS) must not become functions. For modules: code pointers come from the `.rel` (type-0 words pointing into the module), which is better than guessing. |
+| `emitter.*` (1,133) | C++ per function, labels/gotos, delay slots, tail calls, jump tables, externals, checkpoints | The control-flow emission (delay slots, labels, branch-in-delay-slot handling, jump tables, `bozo_call_indirect`, externals/overrides) applies unchanged: MIPS I branches and delay slots are the EE's. **Changes**: (1) memory access helpers (below); (2) GTE ops call a native GTE; (3) **relocated constants** in module code: for a HI16/LO16 pair or a word the `.rel` marks, emit `module_base + k` instead of the literal (base read from the module instance), and J/JAL type-3 targets become direct calls inside the module; (4) the cycle constants (`kBackwardCycles`, `kLeaveCycles`) and the "inner call" model are tuned to TMB's EE reference: a PS1 target needs its own (VSync-paced, see runtime). The register model can stay (32-bit results sign-extended into 64-bit is still correct for MIPS I); a lean 32-bit context would be faster but is not required for a first target. |
+| `main.cpp` (255) | command line | New inputs (PS-X EXE, module + rel, `--target r3000`). |
+
+Estimate: **the recompiler is ~75% reusable**; the new work is the decoder profile, the GTE ops, the PS-X EXE and
+module loaders, relocation-aware constants, and the memory model. A few days to a week of work for someone who
+knows the engine, plus tests.
+
+### Generated-code ABI and runtime core (`runtime/include/bozo`, `runtime/core`, `runtime/ee`)
+- `R5900Context` (`context.h`): 128-bit GPRs, FPU, VU0 registers. Usable as is for MIPS I (only `r[]`, hi/lo, pc
+  used), but the GTE needs its own state (32 data + 32 control registers): an `R3000Context` or a GTE block added.
+  The function signature `void fn(uint8_t *rdram, Ctx *ctx, Runtime *rt)` can stay.
+- `ops_mem.h`: the fast path is `addr < 32 MB` (EE games use low addresses). **PS1 code addresses RAM through
+  KSEG0 (0x80000000+)**, so every access would take the slow path. New: a PS1 memory model, `addr & 0x1FFFFFFF`
+  then 2 MB RAM mirrored, scratchpad 1 KB at 0x1F800000, I/O at 0x1F801000 to the slow path (which this game's
+  game code never reaches: section 2). `GuestMemory` (`runtime.h`) is EE-shaped (32 MB, scratchpad at
+  0x70000000, VU0 memory) and needs a PS1 layout.
+- `FunctionTable` (`runtime.h`): generated table, overrides by address, and **modules** (statically compiled images
+  sharing a range, chosen by matching resident identity bytes). That is the right mechanism for the level
+  modules; extension needed: a module registered at a base known only at run time (the bump allocator's), and an
+  identity check on the unrelocated words (relocation changes ~3,700 words of beach.bin).
+- `runtime/ee/kernel.cpp` (1,126), `dispatcher.cpp` (1,206): the EE kernel (threads, semaphores, alarms, interrupt
+  handlers, the reference cycle model). **Not reusable as is**: the PS1 BIOS is a different kernel. This game uses
+  no threads at all (no OpenThread/ChangeThread in its BIOS stubs): one guest thread plus interrupt callbacks
+  (VSync, CD ready/sync, DMA, root counters via HookEntryInt/SysEnqIntRP/events). A PS1 "kernel" is the events
+  (Open/Enable/Test/DeliverEvent), interrupt callbacks delivered at checkpoints, and the heap: smaller than the
+  EE's. The dispatcher's "run guest until a checkpoint, deliver events" structure is the model to copy.
+
+### Libraries and devices (`runtime/libs`, `render`, `audio`, `app`)
+| Part | PS2 piece | PS1 need | Reuse |
+|---|---|---|---|
+| Window, input, settings, profiler | `app/` (SDL3), `host/` | same | **yes**, as is |
+| Present / GL backend | `render/present_gl.cpp` (2,793), `renderer.*` | 2D screen-space triangles/quads/lines/sprites | Partly: `Renderer::draw(Material, matrix, Vertex*)` can draw PS1 primitives (screen space, no depth). **New**: a GP0 packet decoder (walk the ordering table libgpu's DrawOTag sends), a VRAM model (1024x512x16-bit) for LoadImage/MoveImage/StoreImage, texture fetch from VRAM pages with 4/8-bit CLUTs and 15-bit direct, PS1 semi-transparency (4 modes), mask bit, texture windows, draw area/offset; textures re-uploaded when their VRAM changes. This is the largest new piece. |
+| Sound | `audio/mixer.cpp` (988) | SPU: 24 voices, 512 KB RAM | **Largely**: the mixer already models SPU2-style voices with the same ADPCM blocks, ADSR, Gaussian interpolation (its comments cite the PS1 SPU's table), reverb, IRQ address. One group of 24 voices, 512 KB, plus CD-DA input (the mixer has an input stream path). The game's libspu calls must be answered natively (new, small). |
+| Movies | `libs/mpeg.cpp`, `mpeg_ffmpeg.cpp` | STR v2 + XA in the boot program only | FFmpeg path reusable; FFmpeg has a PS1 STR demuxer and MDEC decoder (to verify in our FFmpeg build). |
+| CD | `libs/cd.cpp` (PS2 cdvd, ISO) | libcd: CdControl/CdRead/CdSearchFile, CD-DA play | New (smallish): sectors from the .bin via the same reader as `nsod_disc.py`; CD-DA from tracks 2-44. |
+| Pad | `libs/pad.cpp` (PS2 libpad) | BIOS InitPad/StartPad buffers | New, small: fill the BIOS pad buffers each VSync from `app/device_pad`. |
+| Memory card | `libs/mc.cpp` | none found in this game | not needed here |
+| GPU/GS, VU0, SIF, IPU, 989snd, libsd | PS2 only | - | not used |
+| Tools | `tools/run`, `replay`, `capture`, `symbolmap` | per-frame recording, comparison | the approach carries; `symbolmap` would need a PS1 (PsyQ) signature set. |
+
+### Summary
+- **Carries over**: the recompiler's control-flow core, function discovery, function table with overrides and
+  modules, the overall runtime structure (guest code runs until a checkpoint, events delivered there), the
+  window/input/settings/present stack, the mixer, FFmpeg.
+- **New target pieces**: R3000A decoder profile, GTE (ops + exact maths), PS1 memory map, PS-X EXE + relocatable
+  module loading, a PS1 kernel (events, IRQ callbacks, VSync pacing), native libgpu boundary + **PS1 GPU renderer
+  (VRAM, CLUTs, semi-transparency)**, libcd + CD-DA, libspu front end, pad.
+- Design question for the team: a PS1 target inside BozoEngine (a second "machine" beside the EE, sharing
+  app/render/audio) or a sibling engine reusing those folders. Not decided here.
