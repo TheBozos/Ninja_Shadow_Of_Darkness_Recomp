@@ -1,0 +1,12 @@
+# Disc images and anything read from them: never committed
+*.bin
+*.cue
+*.iso
+*.img
+*.exe.raw
+/extracted/
+/scratch/
+# Build output
+/build/
+__pycache__/
+*.pyc
