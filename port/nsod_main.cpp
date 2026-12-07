@@ -5,13 +5,14 @@
 // (the same addresses as port/natives.txt, which the lift routes through the dispatcher) and runs the game, headless
 // or in the window.
 //
-//   nsod <game .cue> [--window] [--hidden] [--mute] [--out DIR] [--frames N] [--wav FILE]
+//   nsod <game .cue> [--window] [--hidden] [--mute] [--soft-picture] [--out DIR] [--frames N] [--wav FILE]
 //     --window   in BozoEngine's window (built with NSOD_WINDOW); otherwise headless
 //     --hidden   the window never shown (a test run)
 //     --out DIR  the log and per-frame records (a scratch folder)
 //     --frames N stop after N VBlanks
 //     --capture DIR F1,F2...  (window) save the picture presented after those VBlanks as PNG in DIR (scratch)
 //     --mute     (window) no sound device: the sound is still mixed (the game reads its voices back)
+//     --soft-picture  (window) show the soft backend's 1x picture instead of drawing at the window's resolution
 //     --wav FILE the sound into a WAV file (44.1 kHz stereo; a scratch file)
 #include <cstdio>
 #include <cstdlib>
@@ -84,7 +85,7 @@ int main(int argc, char **argv)
     options.libspu.transferAddress = 0x80069af4u;
     options.libspu.transferCallback = 0x80069b14u;
     options.libspu.sampleNotes = 0x80069b74u;
-    bool window = false, hidden = false, mute = false;
+    bool window = false, hidden = false, mute = false, softPicture = false;
     std::string captureDir, captureFrames, wavPath;
     for (int i = 1; i < argc; ++i)
     {
@@ -92,6 +93,7 @@ int main(int argc, char **argv)
         if (a == "--window") window = true;
         else if (a == "--hidden") hidden = true;
         else if (a == "--mute") mute = true;
+        else if (a == "--soft-picture") softPicture = true;
         else if (a == "--wav" && i + 1 < argc) wavPath = argv[++i];
         else if (a == "--out" && i + 1 < argc) options.outDir = argv[++i];
         else if (a == "--frames" && i + 1 < argc) options.frameLimit = (uint32_t)std::strtoul(argv[++i], nullptr, 10);
@@ -109,7 +111,7 @@ int main(int argc, char **argv)
     }
     if (options.cue.empty())
     {
-        std::fprintf(stderr, "usage: nsod <game .cue> [--window] [--hidden] [--mute] [--out DIR] [--frames N] [--wav FILE]\n");
+        std::fprintf(stderr, "usage: nsod <game .cue> [--window] [--hidden] [--mute] [--soft-picture] [--out DIR] [--frames N] [--wav FILE]\n");
         return 2;
     }
     bindNatives();
@@ -135,6 +137,7 @@ int main(int argc, char **argv)
         run.title = "Ninja: Shadow of Darkness";
         run.hidden = hidden;
         run.sound = !mute;
+        run.glPicture = !softPicture;
         run.quitAfterFrames = options.frameLimit;
         run.captureDir = captureDir;
         for (const char *q = captureFrames.c_str(); *q;)
@@ -149,6 +152,7 @@ int main(int argc, char **argv)
 #else
         (void)hidden;
         (void)mute;
+        (void)softPicture;
         (void)captureDir;
         std::fprintf(stderr, "this build has no window (configure with -DNSOD_WINDOW=ON)\n");
         return 2;

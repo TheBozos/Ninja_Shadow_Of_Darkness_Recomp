@@ -434,7 +434,7 @@ it was, as the reference the port was checked against.
   - builds `port/nsod_main.cpp` against the engine.
 - The window build needs BozoEngine's SDL3/ImGui sources (`FETCHCONTENT_SOURCE_DIR_SDL3` /
   `FETCHCONTENT_SOURCE_DIR_IMGUI`, or the network).
-- `nsod <cue> [--window] [--out DIR] [--frames N]`:
+- `nsod <cue> [--window] [--soft-picture] [--mute] [--wav FILE] [--out DIR] [--frames N]`:
   - headless, the same per-frame records and `PS1_*` debug switches as the spike (`PS1_PAD`, `PS1_PNG`,
     `PS1_WATCH`, `PS1_BREAK`, `PS1_IOTRACE`);
   - in the window, the pad comes from the PC's keyboard or gamepad through BozoEngine's bindings.
@@ -568,3 +568,32 @@ their arguments and the registers they write:
   is as libcd sets it, not measured.
 - Timing within a frame: a key on takes effect at the next VBlank's samples (up to 16.7 ms later than on the console).
 - Reverb (the game sets only its work area address), noise and pitch modulation: not used here, not played.
+
+## 9. The picture at the window's resolution (2026-12-07)
+
+The window now draws the game's picture with the engine renderer, at the window's size times the render scale,
+instead of scaling the soft rasteriser's 320 x 240 picture up. This is the engine's GL picture (BozoEngine
+`docs/ps1-target.md` section 4): the soft rasteriser still draws everything into picture memory and stays the
+authority for what the game reads back, its textures and the per-frame records; a recorder keeps each primitive
+drawn into the displayed buffer as a renderer draw, with its texture page decoded from picture memory.
+
+- `nsod <cue> --window` draws the GL picture; `--soft-picture` shows the soft picture as before.
+- Headless runs are unchanged: the recorder is off, and both baselines match without a refresh.
+
+### Checked
+- **Same game.** Two hidden, muted window runs of 1,310 VBlanks with the level's pad script, one per picture: their
+  per-frame records (RAM, scratchpad, GTE, picture memory) are identical.
+- **Same picture, sharper.** Captures at VBlanks 150, 300, 450, 600, 1000 and 1300 (1280 x 960, the menus, the
+  memory card notice, the forest level), box-filtered to 320 x 240 and compared with the soft picture's: mean
+  difference 2.1 to 7.3 levels of 255, 0.8 to 7.3 % of pixels off by more than 24. Judged by eye, the differences
+  are edges, the soft picture's blur from scaling it up, and minified textures (the tree leaves), which the soft
+  rasteriser samples sparsely at 1x. Semi-transparency (the notice's darkened scene), the HUD and the text match.
+- **Coverage.** 1,265 of the 1,310 VBlanks drawn by the renderer; the other 45 are the boot, before any primitive.
+  130 times a non-primitive write folded a buffer's draws into its backdrop (that frame shown at 1x where written).
+  1,020 page decodes over the run.
+
+### Not verified
+- Played by a person in the GL picture; frame rate with it (the runs were paced, not timed).
+- What causes the 130 folds (which uploads or copies, in which scenes).
+- Scenes past the forest level's start, movies (24-bit: the soft picture), and render scales other than the default.
+- Not reproduced: the mask bit, dithering, sub-pixel vertex positions.
