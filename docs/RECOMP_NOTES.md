@@ -998,3 +998,36 @@ Seen in the log, not reported by the user:
 ### Not verified
 - Buying in the shop with the cheat on, by a person.
 - The F2 Cheats tab's new box, seen in a window.
+
+## 18. Linux (2026-12-08)
+
+The port builds and runs on Linux with the same scripts as on Windows.
+
+### What it took
+- **BozoEngine.** Its PS1 disc reader (`runtime/ps1/disc.cpp`) used the Windows C runtime's `_fseeki64` / `_ftelli64`,
+  so the PS1 target did not compile on Linux. Its CI never built it: `BOZO_PS1` is off by default. Fixed in
+  TheBozos/BozoEngine#269 (`fseeko` / `ftello` off Windows; CI configures with `-DBOZO_PS1=ON` on Ubuntu and Windows),
+  released as 0.7.40, which `cmake/bozo_engine.json` now pins.
+- **The scripts.** `tools/host.sh`, sourced by `tools/build_port.sh`, `tests/check_port.sh` and `tests/level_sweep.sh`,
+  sets what differs: the programs' suffix (`.exe` or none), the Python to run (`python` on Windows, where `python3` can
+  be the Store's stub; `python3` on Linux), and on Windows MSYS2's UCRT64 tools on PATH and TEMP in scratch.
+  `build_port.sh` configures bozo-recomp's build afresh when `BOZO_ENGINE` names another tree (CMake refused the cache
+  of the other one). `.gitattributes` keeps the shell scripts LF: bash on Linux stops at a CR, and a Windows checkout
+  read from WSL had them CRLF.
+- Nothing in `port/` changed.
+
+### Checked (Ubuntu 26.04 under WSL 2, GCC 15.2, CMake 4.2; scratch on D:)
+- BozoEngine with `BOZO_PS1=ON`: 81 tests pass.
+- `tools/build_port.sh` and `tests/check_port.sh`: both baselines match, the same files as on Windows (RAM, GTE,
+  picture memory and sound digests frame by frame).
+- `tools/build_port.sh --window`: the window build runs hidden and muted (Mesa's llvmpipe, OpenGL 4.6), 1,500 frames
+  of the level scenario, exit code 0, the same 3,156,973 GTE operations as headless; its capture at frame 1,400 shows
+  the forest and the HUD at 1280x960.
+- On Windows, the same scripts: both baselines match.
+- From the published 0.7.40 (fetched by the pin, `BOZO_ENGINE` unset): on Linux and on Windows, the headless and the
+  window builds build, and `tests/check_port.sh` matches both baselines.
+
+### Not verified
+- A Linux PC with its own GPU and a shown window, sound and a pad (WSL drew with the CPU, hidden and muted).
+- The README's `apt` list on a fresh system (the WSL had what SDL3 needed; the list is Shinobido_WOTN_Recomp's without
+  FFmpeg).

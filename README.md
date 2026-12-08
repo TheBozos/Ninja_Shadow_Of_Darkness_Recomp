@@ -4,10 +4,10 @@
 
 # Ninja_Shadow_Of_Darkness_Recomp
 
-**A native PC port of *Ninja: Shadow of Darkness* (NTSC-U, `SLUS-00435`), made by statically recompiling the game's PlayStation code (R3000A and GTE) to C++. Windows; Linux later.**<br>
+**A native PC port of *Ninja: Shadow of Darkness* (NTSC-U, `SLUS-00435`), made by statically recompiling the game's PlayStation code (R3000A and GTE) to C++. Windows and Linux.**<br>
 Built on [BozoEngine](https://github.com/TheBozos/BozoEngine)'s PS1 target, The Bozos' own toolchain: the game's code lifted to C++, the libraries it calls (libcd, libgpu, libspu, the pad, the memory card, the movies) answered by native code.
 
-![Platform](https://img.shields.io/badge/platform-Windows%20(Linux%20later)-1b8cff)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-1b8cff)
 ![Compiler](https://img.shields.io/badge/compiler-GCC-1b8cff)
 ![Based on](https://img.shields.io/badge/based%20on-BozoEngine%20PS1-17a35b)
 ![Status](https://img.shields.io/badge/status-every%20level%20runs-e0a020)
@@ -55,7 +55,7 @@ What the PC adds:
 Next:
 - **Played by a person** from the cemetery to the end, with the bosses fought.
 - The port's own menu rows in the game's other languages (they are English in every language today).
-- A **release** with a launcher, and a **Linux** build.
+- A **release** with a launcher, for Windows and Linux.
 
 ## Screenshots
 
@@ -92,10 +92,10 @@ disc (your .cue) ──► tools/nsod_disc.py ──► SHA-1 check; SLUS_004.35
 
 ## Requirements
 
-- Windows 10/11 with [MSYS2](https://www.msys2.org/) (UCRT64)
+- Windows 10/11 with [MSYS2](https://www.msys2.org/) (UCRT64), or a 64-bit Linux (built and tested on Ubuntu 26.04)
 - CMake 3.20+, Ninja, GCC 13+ with C++20, Python 3
-- [BozoEngine](https://github.com/TheBozos/BozoEngine) 0.7.39 or later (the first release with the PS1 target),
-  fetched by the build from the pin. The window build also needs its SDL3 and Dear ImGui sources
+- [BozoEngine](https://github.com/TheBozos/BozoEngine) 0.7.40 or later (0.7.39 was the first with the PS1 target;
+  0.7.40 builds it on Linux too), fetched by the build from the pin. The window build also needs its SDL3 and Dear ImGui sources
   (`FETCHCONTENT_SOURCE_DIR_SDL3` / `FETCHCONTENT_SOURCE_DIR_IMGUI`, or the network)
 - Your own `SLUS-00435` disc image, .bin/.cue (check the hashes above)
 
@@ -112,11 +112,11 @@ export NSOD_SCRATCH=/path/to/scratch   # the lift and the builds
 tools/build_port.sh --window "/path/to/Ninja - Shadow of Darkness (USA).cue"
 ```
 
-The window build is `<scratch>/port/build-window/nsod.exe`; without `--window`, `<scratch>/port/build/nsod.exe` is
-the headless runner. `NSOD_SCRATCH` defaults to `nsod-scratch` beside the repository.
+The window build is `<scratch>/port/build-window/nsod.exe` (`nsod` on Linux); without `--window`,
+`<scratch>/port/build/nsod.exe` is the headless runner. `NSOD_SCRATCH` defaults to `nsod-scratch` beside the repository.
 
 BozoEngine comes from its releases, as for the other ports: `cmake/bozo_engine.json` pins one by version and
-SHA-256 (0.7.39), and the build fetches it into `BozoEngine/` (only when the pin changes;
+SHA-256 (0.7.40), and the build fetches it into `BozoEngine/` (only when the pin changes;
 `cmake -P cmake/bozo_engine_fetch.cmake` does it on its own). An engine bump is a newer release's version and hash
 there. To build on a BozoEngine checkout instead (engine work not released yet), set `BOZO_ENGINE=<checkout>`.
 
@@ -134,6 +134,25 @@ nsod <cue> [--window] [--hidden] [--mute] [--soft-picture] [--widescreen] [--no-
 
 Tests: `tests/check_port.sh "<cue>"` runs the menu and level scenarios and compares them with
 `tests/port_baseline_*.txt`; `tests/level_sweep.sh` starts every level.
+
+### Windows
+
+The scripts run in an MSYS2 **UCRT64** shell (or Git Bash with MSYS2 installed), with MSYS2's GCC:
+
+```bash
+pacman -S --needed mingw-w64-ucrt-x86_64-{gcc,cmake,ninja,python} git
+```
+
+### Linux
+
+The same scripts, with the system's GCC. The window build compiles SDL3 from its source, which needs the X11 or
+Wayland, OpenGL and audio development files; on Debian or Ubuntu:
+
+```bash
+sudo apt install build-essential cmake ninja-build pkg-config python3 libx11-dev libxext-dev libxrandr-dev \
+  libxcursor-dev libxi-dev libxss-dev libxtst-dev libxfixes-dev libxkbcommon-dev libwayland-dev libdecor-0-dev \
+  libegl-dev libgl-dev libpipewire-0.3-dev libpulse-dev libasound2-dev libudev-dev
+```
 
 ## Disc facts
 
