@@ -430,7 +430,8 @@ it was, as the reference the port was checked against.
 ### Building and running
 - `tools/build_port.sh [--window]` does the following:
   - lifts NINJA.EXE and the 19 level modules from the player's disc into scratch, using the engine's lifter
-    (`tools/ps1/`) and this game's relocation reader (`tools/nsod_lift_modules.py`);
+    (bozo-recomp's R3000A profile, built first in scratch; until section 15, `tools/ps1/` in Python) and this game's
+    relocation reader (`tools/nsod_lift_modules.py`);
   - builds `port/nsod_main.cpp` against the engine.
 - The window build needs BozoEngine's SDL3/ImGui sources (`FETCHCONTENT_SOURCE_DIR_SDL3` /
   `FETCHCONTENT_SOURCE_DIR_IMGUI`, or the network).
@@ -896,3 +897,16 @@ saved it (RAM, scratchpad, GTE, picture memory, sound hashes, checkpoints, the r
 - F5, F7 and the Save states tab in a visible window.
 - A state saved in one program and loaded after the boot program's LoadExec into the other. The runtime finds the
   program by its file on the disc, but this was not tried.
+
+## 15. The lift through bozo-recomp (2026-12-08)
+
+`tools/build_port.sh` now lifts with bozo-recomp's R3000A profile instead of the engine's Python lifter. It builds
+bozo-recomp alone from the engine (`<scratch>/port/recomp`, no tools, no tests), then:
+- NINJA.EXE: `bozo-recomp --profile r3000a ... --prefix game --files 8`, with the same externals, calls and pointers;
+- the boot program: `--profile r3000a ... --prefix boot --namespace boot --files 2`;
+- each level module: `tools/nsod_lift_modules.py` writes its relocations (`<level>.relocs`) and natives
+  (`<level>.ext`) next to the output and runs `--profile r3000a-module`.
+
+The profile's output is the Python lifter's, line for line but the first comment (the engine's
+`ps1_r3000a_profile` test, and a comparison of this game's 71 lifted files). The rebuilt port's lift is the same as
+the last Python lift but that comment, and both baselines match.

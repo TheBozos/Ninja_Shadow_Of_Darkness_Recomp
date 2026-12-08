@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""Lift the level code modules of Ninja: Shadow of Darkness with BozoEngine's PS1 module lifter.
+"""Lift the level code modules of Ninja: Shadow of Darkness with bozo-recomp's R3000A profile (BozoEngine's PS1 lifter).
 
-  python nsod_lift_modules.py <wadmods dir> <out dir> <BozoEngine dir> [<module natives>]
+  python nsod_lift_modules.py <wadmods dir> <out dir> <bozo-recomp> [<module natives>]
 
 Each WADS/*.WAD holds a level's code: `<level>.bin` (linked at 0) and `<level>.rel`, this game's own relocation list
 (nsod_disc.py wadmods extracts both, outside the repository). The game relocates the module wherever its allocator
 put the WAD (NINJA.EXE 0x80019FB0) and calls it at offset 0. relocations() reads the list as the game's relocator
-does (docs/RECOMP_NOTES.md section 2) and hands it to tools/ps1/ps1_lift_module.py, which lifts the module against
-its base and writes <level>.calls (its calls into NINJA.EXE) for the executable's lift. The optional list of module
-natives (port/natives_modules.txt: module, offset, name) names the module functions the port answers: the lift routes
-calls to them through the dispatcher.
+does (docs/RECOMP_NOTES.md section 2) and writes it to <out dir>/<level>.relocs (`OFFSET KIND K`, hex) for
+`bozo-recomp --profile r3000a-module`, which lifts the module against its base and writes <level>.calls and
+<level>.pointers for the executable's lift. The optional list of module natives (port/natives_modules.txt: module,
+offset, name) names the module functions the port answers (<level>.ext): the lift routes calls to them through the
+dispatcher.
 """
 import glob
 import os
 import struct
+import subprocess
 import sys
 
 
@@ -58,21 +60,26 @@ def relocations(binary, rel):
 
 
 def main():
-    mods, out, engine = sys.argv[1:4]
+    mods, out, recomp = sys.argv[1:4]
     natives = {}
     if len(sys.argv) > 4:
         for line in open(sys.argv[4]):
             f = line.split("#")[0].split()
             if len(f) >= 2:
                 natives.setdefault(f[0], set()).add(int(f[1], 16))
-    sys.path.insert(0, os.path.join(engine, "tools", "ps1"))
-    from ps1_lift_module import ModuleLifter
     os.makedirs(out, exist_ok=True)
     for b in sorted(glob.glob(os.path.join(mods, "*.bin"))):
         name = os.path.splitext(os.path.basename(b))[0]
         binary = open(b, "rb").read()
         reloc = relocations(binary + bytes(-len(binary) % 4), open(b[:-4] + ".rel", "rb").read())
-        ModuleLifter(name, binary, reloc, externals=natives.get(name, ())).run(out)
+        relocs, ext = os.path.join(out, name + ".relocs"), os.path.join(out, name + ".ext")
+        with open(relocs, "w") as fh:
+            fh.write("".join(f"{off:x} {kind} {K:x}\n" for off, (kind, K) in reloc.items()))
+        with open(ext, "w") as fh:
+            fh.write("".join(f"{o:x}\n" for o in sorted(natives.get(name, ()))))
+        sys.stdout.flush()
+        subprocess.run([recomp, "--profile", "r3000a-module", b, out, "--name", name, "--relocs", relocs, "--externals", ext],
+                       check=True)
 
 
 if __name__ == "__main__":
