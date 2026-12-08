@@ -93,8 +93,8 @@ disc (your .cue) ──► tools/nsod_disc.py ──► SHA-1 check; SLUS_004.35
 
 - Windows 10/11 with [MSYS2](https://www.msys2.org/) (UCRT64)
 - CMake 3.20+, Ninja, GCC 13+ with C++20, Python 3
-- A checkout of [BozoEngine](https://github.com/TheBozos/BozoEngine)'s master: its PS1 target was merged on
-  2026-12-08 and is in no release yet. The window build also needs its SDL3 and Dear ImGui sources
+- [BozoEngine](https://github.com/TheBozos/BozoEngine) 0.7.39 or later (the first release with the PS1 target),
+  fetched by the build from the pin. The window build also needs its SDL3 and Dear ImGui sources
   (`FETCHCONTENT_SOURCE_DIR_SDL3` / `FETCHCONTENT_SOURCE_DIR_IMGUI`, or the network)
 - Your own `SLUS-00435` disc image, .bin/.cue (check the hashes above)
 
@@ -106,18 +106,18 @@ No release yet. Build it as below.
 
 ```bash
 git clone https://github.com/TheBozos/Ninja_Shadow_Of_Darkness_Recomp.git
-git clone https://github.com/TheBozos/BozoEngine.git
 cd Ninja_Shadow_Of_Darkness_Recomp
-export BOZO_ENGINE=../BozoEngine NSOD_SCRATCH=/path/to/scratch   # the engine; the lift and the builds
+export NSOD_SCRATCH=/path/to/scratch   # the lift and the builds
 tools/build_port.sh --window "/path/to/Ninja - Shadow of Darkness (USA).cue"
 ```
 
 The window build is `<scratch>/port/build-window/nsod.exe`; without `--window`, `<scratch>/port/build/nsod.exe` is
 the headless runner. `NSOD_SCRATCH` defaults to `nsod-scratch` beside the repository.
 
-BozoEngine will come from its releases, as for the other ports: `cmake/bozo_engine.json` pins one by version and
-SHA-256, and without `BOZO_ENGINE` the build fetches it into `BozoEngine/` (`cmake/bozo_engine_fetch.cmake`). No
-release has the PS1 target yet, so the pin is empty and `BOZO_ENGINE` must name a checkout of master for now.
+BozoEngine comes from its releases, as for the other ports: `cmake/bozo_engine.json` pins one by version and
+SHA-256 (0.7.39), and the build fetches it into `BozoEngine/` (only when the pin changes;
+`cmake -P cmake/bozo_engine_fetch.cmake` does it on its own). An engine bump is a newer release's version and hash
+there. To build on a BozoEngine checkout instead (engine work not released yet), set `BOZO_ENGINE=<checkout>`.
 
 ```
 nsod <cue> [--window] [--hidden] [--mute] [--soft-picture] [--widescreen] [--no-intro] [--memcard FILE | --no-memcard]

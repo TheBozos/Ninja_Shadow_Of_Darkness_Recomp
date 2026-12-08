@@ -6,7 +6,7 @@
 #   NSOD_SCRATCH  scratch root, outside the repository (default nsod-scratch beside it): port/gen (the lift),
 #                 port/build or port/build-window
 #   BOZO_ENGINE   a BozoEngine checkout of master; unset, the release cmake/bozo_engine.json pins, fetched into
-#                 BozoEngine/ (none pins one yet: no release has the PS1 target)
+#                 BozoEngine/
 # output: <scratch>/port/build/nsod.exe (headless) or <scratch>/port/build-window/nsod.exe; bozo-recomp is built first
 # in <scratch>/port/recomp
 set -euo pipefail

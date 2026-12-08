@@ -922,13 +922,18 @@ the last Python lift but that comment, and both baselines match.
 - BozoEngine is to come from its releases, as for the other ports: `cmake/bozo_engine.json` pins one by version and
   SHA-256, and `cmake/bozo_engine_fetch.cmake` (Shinobido_WOTN_Recomp's) fetches it into `BozoEngine/`. The build
   uses it when `BOZO_ENGINE` (`tools/build_port.sh`) or `BOZO_ENGINE_DIR` (CMake) names no other tree.
-- No release has the PS1 target yet (the last, 0.7.38, predates TheBozos/BozoEngine#267), so the pin is empty and the
-  fetch stops with a message asking for a checkout. The next release's version and hash go there.
+- The pin is BozoEngine 0.7.39 (TheBozos/BozoEngine#268, tag v0.7.39), the first release with the PS1 target; 0.7.38
+  predates TheBozos/BozoEngine#267. Until it, the pin was empty and the fetch stopped with a message asking for a
+  checkout; that message stays for an empty pin.
 
 ### Checked
 - The window build's `nsod.exe`: Windows reads its description, product name and version 0.1.0.0, and its icon.
 - The headless build: `tests/check_port.sh`, both baselines unchanged.
 - The empty pin: `cmake -P cmake/bozo_engine_fetch.cmake` stops with the message.
+- The 0.7.39 pin, without `BOZO_ENGINE`: `tools/build_port.sh` fetched the release (SHA-256 checked, `.release`
+  written), built bozo-recomp and the port from it, and `tests/check_port.sh` matched both baselines. A second fetch
+  downloads nothing.
 
 ### Not verified
-- A fetch of a real release: none has the PS1 target to try with.
+- The window build on the fetched release (its SDL3 and Dear ImGui sources come from the network or
+  `FETCHCONTENT_SOURCE_DIR_*`, as before).
