@@ -1,0 +1,2 @@
+# Shell scripts keep LF in every checkout: bash on Linux (and WSL on a Windows checkout) stops at a CR.
+*.sh text eol=lf

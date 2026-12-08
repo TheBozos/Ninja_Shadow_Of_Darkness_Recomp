@@ -16,7 +16,7 @@ frames="${1:-3000}"
 shift || true
 levels=("$@")
 [ ${#levels[@]} -eq 0 ] && levels=(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17)
-export TEMP="$(cygpath -w "$scratch/tmp")" TMP="$(cygpath -w "$scratch/tmp")"
+. "$here/tools/host.sh"   # exe, python; Windows: MSYS2 on PATH, TEMP in scratch
 # through the menus to New Game (as tests/check_port.sh's level scenario)
 pad="440-444:0008,600-604:0008,640-644:4000,680-684:0008,720-724:4000,760-764:0008"
 fail=0
@@ -24,7 +24,7 @@ for n in "${levels[@]}"; do
   out="$scratch/check/levels/L$n"
   rm -rf "$out"; mkdir -p "$out"
   PS1_POKE="780:801345bc=$(printf %x "$n")" PS1_PNG="1600,$frames" PS1_PAD="$pad" \
-    "$scratch/port/build/nsod.exe" "$cue" --no-intro --out "$out" --frames "$frames" > "$out/stdout.txt" 2>&1
+    "$scratch/port/build/nsod$exe" "$cue" --no-intro --out "$out" --frames "$frames" > "$out/stdout.txt" 2>&1
   code=$?
   modules=$(grep -o "module [a-z0-9]* recognised" "$out/log.txt" | awk '{print $2}' | tr '\n' ' ')
   last=$(tail -1 "$out/log.txt")

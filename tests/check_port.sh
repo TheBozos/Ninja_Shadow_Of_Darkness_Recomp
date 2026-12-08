@@ -18,7 +18,7 @@ for a in "$@"; do
     *) cue="$a" ;;
   esac
 done
-export TEMP="$(cygpath -w "$scratch/tmp")" TMP="$(cygpath -w "$scratch/tmp")"
+. "$here/tools/host.sh"   # exe, python; Windows: MSYS2 on PATH, TEMP in scratch
 # Start on the title, then Start / Cross through the menus (the new-game choice lands around frame 790)
 LEVEL_PAD="440-444:0008,600-604:0008,640-644:4000,680-684:0008,720-724:4000,760-764:0008"
 fail=0
@@ -26,7 +26,7 @@ fail=0
 scenario() { # name frames baseline pad
   local name="$1" frames="$2" base="$here/tests/$3" pad="$4" out="$scratch/check/port_$1"
   mkdir -p "$out"
-  PS1_PAD="$pad" "$scratch/port/build/nsod.exe" "$cue" --no-intro --out "$out" --frames "$frames" > /dev/null 2>&1 \
+  PS1_PAD="$pad" "$scratch/port/build/nsod$exe" "$cue" --no-intro --out "$out" --frames "$frames" > /dev/null 2>&1 \
     || { echo "$name: run failed (see $out/log.txt)"; fail=1; return; }
   if ! tail -1 "$out/log.txt" | grep -q "; 0 GPU register accesses"; then
     echo "$name: GPU registers reached (see $out/log.txt)"; fail=1
