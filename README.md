@@ -93,8 +93,8 @@ disc (your .cue) ──► tools/nsod_disc.py ──► SHA-1 check; SLUS_004.35
 
 - Windows 10/11 with [MSYS2](https://www.msys2.org/) (UCRT64)
 - CMake 3.20+, Ninja, GCC 13+ with C++20, Python 3
-- A checkout of [BozoEngine](https://github.com/TheBozos/BozoEngine) with the PS1 target (branch `ps1/target`,
-  pull request TheBozos/BozoEngine#267, not merged yet). The window build also needs its SDL3 and Dear ImGui sources
+- A checkout of [BozoEngine](https://github.com/TheBozos/BozoEngine)'s master (its PS1 target was merged on
+  2026-12-08). The window build also needs its SDL3 and Dear ImGui sources
   (`FETCHCONTENT_SOURCE_DIR_SDL3` / `FETCHCONTENT_SOURCE_DIR_IMGUI`, or the network)
 - Your own `SLUS-00435` disc image, .bin/.cue (check the hashes above)
 
@@ -106,9 +106,9 @@ No release yet. Build it as below.
 
 ```bash
 git clone https://github.com/TheBozos/Ninja_Shadow_Of_Darkness_Recomp.git
-git clone -b ps1/target https://github.com/TheBozos/BozoEngine.git
+git clone https://github.com/TheBozos/BozoEngine.git
 cd Ninja_Shadow_Of_Darkness_Recomp
-export BOZO_ENGINE=../BozoEngine NSOD_SCRATCH=/path/to/scratch   # where the lift and the builds go
+export NSOD_SCRATCH=/path/to/scratch   # the lift and the builds (default: ../nsod-scratch; BOZO_ENGINE: ../BozoEngine)
 tools/build_port.sh --window "/path/to/Ninja - Shadow of Darkness (USA).cue"
 ```
 

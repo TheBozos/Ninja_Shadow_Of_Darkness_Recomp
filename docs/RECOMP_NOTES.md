@@ -4,7 +4,8 @@ Proof of concept: how hard is a native PS1 port in the BozoEngine way, and is th
 Nothing here is game data: addresses, sizes, hashes and observations only. Every claim says how it was found.
 
 Tool: `tools/nsod_disc.py <cue> tracks|ls|exe|sectors|dump` (read-only; `dump` refuses to write inside the repo).
-Local analysis copies live in `D:\BozoScratch\nsod\` (regenerable, never committed).
+Local analysis copies live in a scratch folder outside the repository (`NSOD_SCRATCH`; regenerable, never
+committed).
 
 ## 1. Disc survey (2026-12-07)
 
@@ -263,12 +264,12 @@ knows the engine, plus tests.
 
 Everything here is in this folder: `tools/nsod_lift.py`, `tools/nsod_lift_module.py`, `src/` (runtime, GTE, libcd,
 disc reader), `tools/build_spike.sh`, `tests/check_spike.sh`. Nothing from emulator sources; psx-spx only.
-Generated code, the dumped executable, the extracted modules and all run output stay in `D:/BozoScratch/nsod`.
+Generated code, the dumped executable, the extracted modules and all run output stay in the scratch folder (`NSOD_SCRATCH`).
 
 ### How to run it
 ```
 bash tools/build_spike.sh                      # SHA-1 check, dump NINJA.EXE + WAD modules to scratch, lift, build (~5 s)
-D:/BozoScratch/nsod/build/nsod-spike.exe "Ninja - Shadow of Darkness (USA).cue" D:/BozoScratch/nsod/run 600
+<scratch>/build/nsod-spike.exe "Ninja - Shadow of Darkness (USA).cue" <scratch>/run 600
 bash tests/check_spike.sh                      # 600 frames against tests/spike_baseline_600.txt (hashes only)
 ```
 Output in the run folder: `log.txt` (BIOS calls, first I/O accesses, CD reads, game printf), `frames.txt` (one line
@@ -423,8 +424,9 @@ The rasteriser runs every frame; 600 frames still take about 2-8 s headless.
 ## 7. The port on BozoEngine's PS1 target (2026-12-07)
 
 The spike's runtime and lifter moved into BozoEngine as a second machine beside the EE. They are on BozoEngine's
-branch `ps1/target` (pull request TheBozos/BozoEngine#267, not merged yet); the engine side is described in its
-`docs/ps1-target.md`. Build this port against a checkout of that branch (`BOZO_ENGINE`). This
+branch `ps1/target`, merged into its master by pull request TheBozos/BozoEngine#267 (2026-12-08); the engine side
+is described in its
+`docs/ps1-target.md`. Build this port against a BozoEngine checkout of master (`BOZO_ENGINE`). This
 repository is now a BozoEngine port. The spike (`src/`, `tools/build_spike.sh`, `tests/check_spike.sh`) stays as
 it was, as the reference the port was checked against.
 

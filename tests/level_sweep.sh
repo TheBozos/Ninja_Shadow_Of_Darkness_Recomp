@@ -10,7 +10,7 @@
 # usage: tests/level_sweep.sh [FRAMES] [LEVEL...]   (default 3000 frames, every level)
 set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-scratch="${NSOD_SCRATCH:-/d/BozoScratch/nsod}"
+scratch="${NSOD_SCRATCH:-$here/../nsod-scratch}"
 cue="${NSOD_CUE:-$here/Ninja - Shadow of Darkness (USA).cue}"
 frames="${1:-3000}"
 shift || true

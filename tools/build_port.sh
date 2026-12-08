@@ -3,8 +3,9 @@
 # the repository) with bozo-recomp's R3000A profile (BozoEngine's PS1 lifter), then configure and build this project
 # against BozoEngine.
 # usage: tools/build_port.sh [--window] ["<path to .cue>"]
-#   NSOD_SCRATCH  scratch root (default /d/BozoScratch/nsod): port/gen (the lift), port/build or port/build-window
-#   BOZO_ENGINE   BozoEngine's tree with the PS1 target (default the ps1/target worktree in the scratch root)
+#   NSOD_SCRATCH  scratch root, outside the repository (default nsod-scratch beside it): port/gen (the lift),
+#                 port/build or port/build-window
+#   BOZO_ENGINE   a BozoEngine checkout (default BozoEngine beside this repository)
 # output: <scratch>/port/build/nsod.exe (headless) or <scratch>/port/build-window/nsod.exe; bozo-recomp is built first
 # in <scratch>/port/recomp
 set -euo pipefail
@@ -17,8 +18,8 @@ for a in "$@"; do
     *) cue="$a" ;;
   esac
 done
-scratch="${NSOD_SCRATCH:-/d/BozoScratch/nsod}"
-engine="${BOZO_ENGINE:-$scratch/engine-ps1}"
+scratch="${NSOD_SCRATCH:-$here/../nsod-scratch}"
+engine="${BOZO_ENGINE:-$here/../BozoEngine}"
 export TEMP="$(cygpath -w "$scratch/tmp")" TMP="$(cygpath -w "$scratch/tmp")"
 export PATH=/c/msys64/ucrt64/bin:$PATH
 gen="$scratch/port/gen"

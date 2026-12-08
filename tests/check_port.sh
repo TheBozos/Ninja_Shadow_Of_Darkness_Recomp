@@ -9,7 +9,7 @@
 # usage: tests/check_port.sh ["<path to .cue>"] [--update]
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-scratch="${NSOD_SCRATCH:-/d/BozoScratch/nsod}"
+scratch="${NSOD_SCRATCH:-$here/../nsod-scratch}"
 cue="$here/Ninja - Shadow of Darkness (USA).cue"
 update=0
 for a in "$@"; do

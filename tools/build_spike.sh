@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Build the headless spike: lift NINJA.EXE (read from the disc, outside the repo), compile, link.
-# usage: tools/build_spike.sh "<path to .cue>"      output: D:/BozoScratch/nsod/build/nsod-spike.exe
+# usage: tools/build_spike.sh "<path to .cue>"      output: <scratch>/build/nsod-spike.exe
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 cue="${1:-$here/Ninja - Shadow of Darkness (USA).cue}"
-scratch="${NSOD_SCRATCH:-/d/BozoScratch/nsod}"
+scratch="${NSOD_SCRATCH:-$here/../nsod-scratch}"
 export TEMP="$(cygpath -w "$scratch/tmp")" TMP="$(cygpath -w "$scratch/tmp")"
 export PATH=/c/msys64/ucrt64/bin:$PATH
 mkdir -p "$scratch/tmp" "$scratch/gen" "$scratch/build/obj"
