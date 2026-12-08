@@ -984,8 +984,27 @@ Seen in the log, not reported by the user:
   - default settings: 0 to 1 pictures over 20 ms per 2 s, both ways;
   - the play session's settings (8x anti-aliasing, 16x texture smoothing, widescreen): 53 to 61 of 120 over 20 ms as
     finished, but 0 to 4 as shown, max 32 to 36 ms: a picture held for two refreshes.
-  So with those settings a few pictures every 2 s were doubled; the play session probably had them too. Not traced yet
-  (the 8x rendering, the windowed present?).
+  So with those settings a few pictures every 2 s were doubled; the play session probably had them too.
+- Traced setting by setting (same window and state, 10 slices of 2 s from frame 48,300 each; pictures over 20 ms
+  as finished / as shown, and the longest as shown): nothing 118 / 0, 19.9 ms; 8x anti-aliasing 3 / 3, 21.1 ms;
+  16x texture smoothing 460 / 7, 21.4 ms; widescreen 0 / 0, 18.8 ms; all three 405 / 1, 20.8 ms. No picture held
+  for two refreshes this time, with any setting: the 32 to 36 ms of the earlier runs did not come back, so they were
+  not the settings' doing (something else on the PC then, most likely). Texture smoothing does move the game's
+  finishing times (a third of the pictures over 20 ms as finished) without the screen showing it.
+
+### Lines along the HUD's sprites
+
+- Seen while those windows ran: thin lines along the HUD's sprites (left of the item counts, along the top of the
+  health bar, a short one left of the right-hand gauge in widescreen), with every setting, 8x or not.
+- The sprites are rectangles with exact texture coordinates (a count's digit u 200 to 207). At 3x a pixel centre
+  falls right on the sprite's left edge, where u is exactly 200; rounding covered it with u just under, and the
+  nearest texel was 199, the end of the font's previous glyph. Same in v above the bar (row 15 of its page).
+- Fixed in BozoEngine (branch fix/ps1-sprite-edge-texels, not merged): the PS1 draws 1/128 pixel up and left,
+  off the centres of usual scales, the same pixels and texels at 1x (a bias on the texture coordinates instead only
+  moved the line to the bottom edge); and with anti-aliasing the texture coordinate interpolated at the covered
+  samples' centroid, since a pixel drawn for an edge sample otherwise takes its coordinate from its centre, outside
+  the sprite (the lines came back along the bottom with 8x). Checked on window captures at 1280x720: default,
+  widescreen, 8x, and all three: no line left; engine ctest 88/88.
 
 ### Infinite money
 - The coins (the HUD's top right, three digits; the shop's count) are a word at 0x8006D044, beside the other counters
