@@ -954,10 +954,33 @@ Seen in the log, not reported by the user:
 - **Uneven pictures.** In long stretches (the front end, frames 4,459 to 6,385, windowed; the forest, frames 7,588 to
   14,085, 28,629 to 34,525 and 42,216 to 48,717) up to half of each 2 s slice's pictures came 21 to 30 ms after the
   one before, while the game ran 60 frames a second and the average stayed 16.67 ms. Between them, 0 to 5 over 20 ms.
-  Not yet traced (the window's presenting, 8x anti-aliasing, the borderless mode?).
+  Traced below ("The uneven pictures"): not what the screen showed.
 - **The controller dropped once** (frame about 25,100: "no gamepad", then found again): two pictures 654 and 468 ms
   late around it.
 - Two pictures about 650 ms late at the switches to fullscreen and borderless (expected for a mode change).
+
+### The uneven pictures
+- What the line measures: with the frame rate "game" (BozoEngine's `runtime/app/window.cpp`), the present loop waits
+  for the game's next picture (`waitForFrame`), takes the time, then draws, swaps and waits for the swap (glFinish, at
+  the refresh). The game's frames end on the refreshes (`FramePacer`, display lock: "display 16.667 ms" all through the
+  log). So a picture's time is its refresh plus that frame's work on the game thread, and the time between two pictures
+  is 16.67 ms plus the difference of two frames' work. It says when the game finished a picture, not when it was shown.
+- The game thread's work varies from frame to frame. Hidden window, from the play session's state (the forest, the
+  frames after 47,737, inside one of the stretches), `PS2X_FRAME_STATS=1`, 1,160 frames:
+  - with another port compiling and a game running on the PC (CPU 88 % busy, 0.4 GB of 32 free): work 5.4 to 6.3 ms
+    a frame on average, 9 to 12.5 ms p95, 15.7 ms max after the first slice;
+  - after that build ended (PC 23 to 47 % busy, 11.5 GB free): 4.3 to 5.0 ms on average, 7.75 to 10.25 ms p95, 13.7 ms
+    max; none over 16.7 ms but two in the first slice (the state's load).
+  A frame of 3 ms after one of 11 makes a picture 8 ms "late" by the line's count, while both are ready well before
+  their refresh.
+- What the screen showed: in 167 of the 173 slices of 2 s with more than 5 "over 20 ms", the window presented 60 times
+  a second and 120 new pictures: a new picture at every refresh. The other 6: the switches to fullscreen and to
+  borderless (frames 6,023 to 6,385), and two slices where the game itself made 58 frames a second (frames about 34,500,
+  and 49,674 just after the shop's load). Outside those, 6 slices were short: the boot (frame 120), the controller's
+  drop (25,141 and 25,262) and three of 115 to 119 pictures.
+- So no stutter from the port in those stretches; a loaded PC (the 88 % above) brings a frame's work nearer to a
+  refresh. Not changed: the line is BozoEngine's, for every port; measuring at the present instead would be an engine
+  change.
 
 ### Infinite money
 - The coins (the HUD's top right, three digits; the shop's count) are a word at 0x8006D044, beside the other counters
