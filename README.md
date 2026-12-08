@@ -133,7 +133,7 @@ nsod <cue> [--window] [--hidden] [--mute] [--soft-picture] [--widescreen] [--no-
   switches (`PS1_PAD`, `PS1_PNG`, `PS1_WATCH`, `PS1_POKE`, ...) are described in BozoEngine's `docs/ps1-target.md`.
 
 Tests: `tests/check_port.sh "<cue>"` runs the menu and level scenarios and compares them with
-`tests/port_baseline_*.txt`; `tests/level_sweep.sh` starts every level.
+`tests/port_baseline_*.txt`; `tests/level_sweep.sh` starts every level and plays each for 30 s.
 
 ### Windows
 

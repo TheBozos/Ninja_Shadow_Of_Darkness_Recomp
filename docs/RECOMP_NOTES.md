@@ -1139,3 +1139,19 @@ so runs with different settings show the same picture.
 - The published 0.7.46: its SHA-256 matches.
 - The port from the 0.7.46 pin (`BOZO_ENGINE` unset): the headless and window builds build, `tests/check_port.sh`
   matches both baselines, and mount2's frame 1080 with 16x smoothing is the same picture as the engine branch's.
+
+## 21. Every level played for 30 s, headless (2026-12-08)
+
+- `tests/level_sweep.sh` now plays each level once it is under way: from frame 1600, six rounds of 300 frames of
+  running (Up), a jump (Cross), turns (Right, Left), three hits (Square), a throw (Circle) and a step back (Down); a
+  PNG every 300 frames. Before, the ninja stood where the level starts. Default 3400 frames.
+- When the player gets control, headless, without a card: about frame 1000 (forest); the hell levels, beach, tunnel
+  and cave open on a cut-scene first, still running at 1500 in some (beach's flight ends near 1750). Hence 1600.
+- All 18 from the 0.7.46 pin: each runs 3400 frames, exit code 0, no GPU register access. The play reaches enemies
+  and fights (monesext, monesint, catacomb, beach, mountain), the bosses of hell1, hell2, hell3 and mount2, the shop's
+  counter, and the credits in endseq; in tunnel the ninja runs into the next area, which loads cave's module.
+- The pictures (every 100 frames, by hand): nothing that looks like a fault. Checked closer: icywild's white slab is
+  a bank of snow; a dotted line between ice and snow there looks like a gap where polygons meet (a T-junction, as on
+  the console); tunnel's and cave's blurred dark masses are the camera close to the rock; black pictures are fades;
+  cemetary's dark picture at 2500 is the fade after the ninja loses a life. Not compared with a console.
+- The software renderer only: the window's settings (smoothing, widescreen, anti-aliasing) are not in these runs.
