@@ -94,8 +94,8 @@ disc (your .cue) ──► tools/nsod_disc.py ──► SHA-1 check; SLUS_004.35
 
 - Windows 10/11 with [MSYS2](https://www.msys2.org/) (UCRT64), or a 64-bit Linux (built and tested on Ubuntu 26.04)
 - CMake 3.20+, Ninja, GCC 13+ with C++20, Python 3
-- [BozoEngine](https://github.com/TheBozos/BozoEngine) 0.7.43 or later (0.7.39 was the first with the PS1 target;
-  0.7.40 builds it on Linux too; 0.7.42 draws sprites larger than 1x without lines along their edges; 0.7.43 makes texture smoothing smooth distant 3D), fetched by the build from the pin. The window build also needs its SDL3 and Dear ImGui sources
+- [BozoEngine](https://github.com/TheBozos/BozoEngine) 0.7.45 or later (0.7.39 was the first with the PS1 target;
+  0.7.40 builds it on Linux too; 0.7.42 draws sprites larger than 1x without lines along their edges; 0.7.43 makes texture smoothing smooth distant 3D; 0.7.45 keeps it from averaging in the neighbouring textures of a page), fetched by the build from the pin. The window build also needs its SDL3 and Dear ImGui sources
   (`FETCHCONTENT_SOURCE_DIR_SDL3` / `FETCHCONTENT_SOURCE_DIR_IMGUI`, or the network)
 - Your own `SLUS-00435` disc image, .bin/.cue (check the hashes above)
 
@@ -116,7 +116,7 @@ The window build is `<scratch>/port/build-window/nsod.exe` (`nsod` on Linux); wi
 `<scratch>/port/build/nsod.exe` is the headless runner. `NSOD_SCRATCH` defaults to `nsod-scratch` beside the repository.
 
 BozoEngine comes from its releases, as for the other ports: `cmake/bozo_engine.json` pins one by version and
-SHA-256 (0.7.43), and the build fetches it into `BozoEngine/` (only when the pin changes;
+SHA-256 (0.7.45), and the build fetches it into `BozoEngine/` (only when the pin changes;
 `cmake -P cmake/bozo_engine_fetch.cmake` does it on its own). An engine bump is a newer release's version and hash
 there. To build on a BozoEngine checkout instead (engine work not released yet), set `BOZO_ENGINE=<checkout>`.
 

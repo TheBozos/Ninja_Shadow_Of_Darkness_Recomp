@@ -1065,3 +1065,42 @@ The port builds and runs on Linux with the same scripts as on Windows.
 - A Linux PC with its own GPU and a shown window, sound and a pad (WSL drew with the CPU, hidden and muted).
 - The README's `apt` list on a fresh system (the WSL had what SDL3 needed; the list is Shinobido_WOTN_Recomp's without
   FFmpeg).
+
+## 19. Every level in a window, and smoothing kept inside each texture (2026-12-08)
+
+### The sweep
+- All 18 levels started in a shown, muted window (the start level written by `PS1_POKE`, as `tests/level_sweep.sh`
+  does), at 1280x720, with every setting off and with 16x smoothing, 8x anti-aliasing and widescreen; captures at
+  18, 27, 36 and 45 s. Each level loads its module and runs to the end, exit code 0.
+- A trap for such runs: a shown window has a memory card (`memcard1.mcd`), so the front end skips its "no card"
+  message and a new game starts loading at frame 716 instead of 795. Writing the start level up to frame 790 then
+  wrote into the level's texture data as it loaded (0x801345BC lies inside the buffer the `.JIZ` file is read into,
+  from 0x000DB39C): the first pass showed beach and mount2 with scrambled textures and some HUD icons damaged. Not
+  the game's nor the engine's: with the write stopped at frame 700, every level is clean (checked headless with and
+  without a card). `tests/level_sweep.sh` runs without a card and writes at frame 780, which is right there.
+
+### Seams along mount2's floor, from smoothing
+- With 16x smoothing alone, light lines along the floor's tiles in mount2. A PS1 texture page holds many textures
+  side by side (there, a dark rock tile beside snow), and the GL scene decodes the whole page with one primitive's
+  CLUT; smoothing's levels were made from the whole page, so a distant tile averaged its neighbours in.
+- Fixed in BozoEngine (TheBozos/BozoEngine#278, released in 0.7.45): each smoothed polygon carries its texels'
+  rectangle in the page, and the shader keeps its footprint inside it, its level no coarser than the rectangle.
+  Polygons with different rectangles are no longer merged into one draw (a mount2 frame: 62 draws before, 174 after).
+
+### Checked
+- mount2 at the same second, before and after: the seams gone. One hairline is left along one row of tiles, where
+  the two rows' vertices do not meet (a vertex of the far row 0.12 pixel off the near row's edge): most likely the
+  unsmoothed backdrop seen through that crack, not a texture leak.
+- All 18 levels again with every setting on: no new artefact. The forest boss from the play session's state: the
+  same as 0.7.43 but for its animation, its fur still smoothed.
+- Pacing: unchanged. A first hell1 run showed 280 pictures late during the boss; run twice more, 8 and 1 (the PC).
+- The published 0.7.45: its SHA-256 matches; built with `BOZO_PS1` and `BOZO_APP`, 88 of 88 tests pass.
+- The port from the 0.7.45 pin (`BOZO_ENGINE` unset): the headless and window builds build, `tests/check_port.sh`
+  matches both baselines, and mount2 with 16x smoothing shows the same floor as the engine branch did.
+
+### Not verified
+- The hairline's cause, by a capture of the backdrop alone.
+- The levels past their start: the pad script only gets through the menus, so the ninja stands where a level
+  starts (the bosses' arenas and the end sequence are reached because those levels start there).
+- A diagonal line from the dragon's wing in beach's opening flight, seen once with every setting on and not in the
+  runs with one setting at a time (captures fall on different frames).
