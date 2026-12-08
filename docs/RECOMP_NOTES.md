@@ -989,8 +989,12 @@ Seen in the log, not reported by the user:
   as finished / as shown, and the longest as shown): nothing 118 / 0, 19.9 ms; 8x anti-aliasing 3 / 3, 21.1 ms;
   16x texture smoothing 460 / 7, 21.4 ms; widescreen 0 / 0, 18.8 ms; all three 405 / 1, 20.8 ms. No picture held
   for two refreshes this time, with any setting: the 32 to 36 ms of the earlier runs did not come back, so they were
-  not the settings' doing (something else on the PC then, most likely). Texture smoothing does move the game's
-  finishing times (a third of the pictures over 20 ms as finished) without the screen showing it.
+  not the settings' doing (something else on the PC then, most likely).
+- Texture smoothing costs nothing here: the engine applies it only to draws that are not nearest-sampled, and every
+  PS1 draw is (the textures sampled as the console does). A capture with 16x smoothing and one without, same state
+  and second, are the same to the pixel. The 460 "as finished" of that run was the PC: repeated, without smoothing
+  1 then 338, with it 1 then 282 (and a picture held 212 ms in one run without it), while another session's file
+  search kept a core busy. The "as finished" count follows the PC's load; read it beside "as shown" only.
 
 ### Lines along the HUD's sprites
 
