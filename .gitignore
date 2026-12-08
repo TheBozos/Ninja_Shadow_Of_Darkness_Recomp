@@ -6,8 +6,10 @@
 *.exe.raw
 /extracted/
 /scratch/
-# Build output
+# Build output, and the pinned BozoEngine release (cmake/bozo_engine_fetch.cmake)
 /build/
+/BozoEngine/
+/.BozoEngine-unpack/
 __pycache__/
 *.pyc
 # The settings window's layout, written where the window runs

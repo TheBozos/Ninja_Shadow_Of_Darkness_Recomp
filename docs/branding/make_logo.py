@@ -4,7 +4,8 @@ wordmark) plus this game's variant: a black hood with a crimson rim, a cloth mas
 a katana slung across the back, a blood-red crescent moon and drifting smoke puffs (the smoke bombs). Generic shapes
 only, no game art.
 
-Writes docs/branding/nsod_icon_1024.png, nsod_icon_256.png and nsod_banner.png. BozoEngine's tree: BOZO_ENGINE (default
+Writes docs/branding/nsod_icon_1024.png, nsod_icon_256.png, nsod_banner.png and the window's icon port/app/nsod.ico
+(the usual Windows sizes). BozoEngine's tree: BOZO_ENGINE (default the pinned release in BozoEngine/, else
 ../BozoEngine beside this repository). The font: Exo 2 (SIL OFL 1.1), BOZO_LOGO_FONT=<Exo2[wght].ttf>.
 """
 import math
@@ -13,7 +14,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-ENGINE = os.environ.get('BOZO_ENGINE', os.path.join(os.path.dirname(ROOT), 'BozoEngine'))
+ENGINE = os.environ.get('BOZO_ENGINE') or next(
+    (p for p in (os.path.join(ROOT, 'BozoEngine'), os.path.join(os.path.dirname(ROOT), 'BozoEngine'))
+     if os.path.isdir(os.path.join(p, 'tools', 'branding'))), os.path.join(ROOT, 'BozoEngine'))
 sys.path.insert(0, os.path.join(ENGINE, 'tools', 'branding'))
 import make_logo as logo  # noqa: E402  (BozoEngine's tool)
 from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
@@ -190,7 +193,12 @@ def banner():
 
 
 if __name__ == '__main__':
-    icon(1024).save(os.path.join(HERE, 'nsod_icon_1024.png'))
+    big = icon(1024)
+    big.save(os.path.join(HERE, 'nsod_icon_1024.png'))
     icon(256).save(os.path.join(HERE, 'nsod_icon_256.png'))
+    app = os.path.join(ROOT, 'port', 'app')
+    os.makedirs(app, exist_ok=True)
+    big.save(os.path.join(app, 'nsod.ico'), sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128),
+                                                  (256, 256)])
     banner().save(os.path.join(HERE, 'nsod_banner.png'))
     print('nsod done ->', HERE)

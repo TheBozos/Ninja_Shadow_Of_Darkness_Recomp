@@ -913,3 +913,22 @@ bozo-recomp alone from the engine (`<scratch>/port/recomp`, no tools, no tests),
 The profile's output is the Python lifter's, line for line but the first comment (the engine's
 `ps1_r3000a_profile` test, and a comparison of this game's 71 lifted files). The rebuilt port's lift is the same as
 the last Python lift but that comment, and both baselines match.
+
+## 16. The window's icon and the engine pin (2026-12-08)
+
+- `nsod.exe` carries an icon, a UTF-8 manifest and its version information on Windows (`port/app/nsod.rc`). The icon,
+  `port/app/nsod.ico`, is written by `docs/branding/make_logo.py` with the README's PNGs: The Bozos' clown as a masked
+  ninja, generic shapes only.
+- BozoEngine is to come from its releases, as for the other ports: `cmake/bozo_engine.json` pins one by version and
+  SHA-256, and `cmake/bozo_engine_fetch.cmake` (Shinobido_WOTN_Recomp's) fetches it into `BozoEngine/`. The build
+  uses it when `BOZO_ENGINE` (`tools/build_port.sh`) or `BOZO_ENGINE_DIR` (CMake) names no other tree.
+- No release has the PS1 target yet (the last, 0.7.38, predates TheBozos/BozoEngine#267), so the pin is empty and the
+  fetch stops with a message asking for a checkout. The next release's version and hash go there.
+
+### Checked
+- The window build's `nsod.exe`: Windows reads its description, product name and version 0.1.0.0, and its icon.
+- The headless build: `tests/check_port.sh`, both baselines unchanged.
+- The empty pin: `cmake -P cmake/bozo_engine_fetch.cmake` stops with the message.
+
+### Not verified
+- A fetch of a real release: none has the PS1 target to try with.

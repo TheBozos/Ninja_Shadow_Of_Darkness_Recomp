@@ -93,8 +93,8 @@ disc (your .cue) ──► tools/nsod_disc.py ──► SHA-1 check; SLUS_004.35
 
 - Windows 10/11 with [MSYS2](https://www.msys2.org/) (UCRT64)
 - CMake 3.20+, Ninja, GCC 13+ with C++20, Python 3
-- A checkout of [BozoEngine](https://github.com/TheBozos/BozoEngine)'s master (its PS1 target was merged on
-  2026-12-08). The window build also needs its SDL3 and Dear ImGui sources
+- A checkout of [BozoEngine](https://github.com/TheBozos/BozoEngine)'s master: its PS1 target was merged on
+  2026-12-08 and is in no release yet. The window build also needs its SDL3 and Dear ImGui sources
   (`FETCHCONTENT_SOURCE_DIR_SDL3` / `FETCHCONTENT_SOURCE_DIR_IMGUI`, or the network)
 - Your own `SLUS-00435` disc image, .bin/.cue (check the hashes above)
 
@@ -108,12 +108,16 @@ No release yet. Build it as below.
 git clone https://github.com/TheBozos/Ninja_Shadow_Of_Darkness_Recomp.git
 git clone https://github.com/TheBozos/BozoEngine.git
 cd Ninja_Shadow_Of_Darkness_Recomp
-export NSOD_SCRATCH=/path/to/scratch   # the lift and the builds (default: ../nsod-scratch; BOZO_ENGINE: ../BozoEngine)
+export BOZO_ENGINE=../BozoEngine NSOD_SCRATCH=/path/to/scratch   # the engine; the lift and the builds
 tools/build_port.sh --window "/path/to/Ninja - Shadow of Darkness (USA).cue"
 ```
 
 The window build is `<scratch>/port/build-window/nsod.exe`; without `--window`, `<scratch>/port/build/nsod.exe` is
-the headless runner.
+the headless runner. `NSOD_SCRATCH` defaults to `nsod-scratch` beside the repository.
+
+BozoEngine will come from its releases, as for the other ports: `cmake/bozo_engine.json` pins one by version and
+SHA-256, and without `BOZO_ENGINE` the build fetches it into `BozoEngine/` (`cmake/bozo_engine_fetch.cmake`). No
+release has the PS1 target yet, so the pin is empty and `BOZO_ENGINE` must name a checkout of master for now.
 
 ```
 nsod <cue> [--window] [--hidden] [--mute] [--soft-picture] [--widescreen] [--no-intro] [--memcard FILE | --no-memcard]
@@ -143,10 +147,12 @@ Tests: `tests/check_port.sh "<cue>"` runs the menu and level scenarios and compa
 
 | Path | What |
 |---|---|
-| `port/` | the port: the natives lists, the runner and the window (`nsod_main.cpp`), the menus and cheats |
+| `BozoEngine/` | the engine (MIT): the release `cmake/bozo_engine.json` pins, fetched, not committed |
+| `port/` | the port: the natives lists, the runner and the window (`nsod_main.cpp`), the menus and cheats (`app/`: icon, manifest, version) |
 | `tools/` | the build, the disc reader, the modules' relocation reader, the survey and lift scripts of the spike |
 | `tests/` | the port's and the spike's checks, their baselines, the level sweep |
 | `src/` | the first spike's runtime, kept as the reference |
+| `cmake/` | the engine pin and its fetch |
 | `docs/` | recompilation notes, the proof-of-concept report, branding (`docs/branding/make_logo.py`) |
 
 ## Credits

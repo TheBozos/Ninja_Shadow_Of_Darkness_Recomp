@@ -5,7 +5,8 @@
 # usage: tools/build_port.sh [--window] ["<path to .cue>"]
 #   NSOD_SCRATCH  scratch root, outside the repository (default nsod-scratch beside it): port/gen (the lift),
 #                 port/build or port/build-window
-#   BOZO_ENGINE   a BozoEngine checkout (default BozoEngine beside this repository)
+#   BOZO_ENGINE   a BozoEngine checkout of master; unset, the release cmake/bozo_engine.json pins, fetched into
+#                 BozoEngine/ (none pins one yet: no release has the PS1 target)
 # output: <scratch>/port/build/nsod.exe (headless) or <scratch>/port/build-window/nsod.exe; bozo-recomp is built first
 # in <scratch>/port/recomp
 set -euo pipefail
@@ -19,12 +20,16 @@ for a in "$@"; do
   esac
 done
 scratch="${NSOD_SCRATCH:-$here/../nsod-scratch}"
-engine="${BOZO_ENGINE:-$here/../BozoEngine}"
+engine="${BOZO_ENGINE:-}"
 export TEMP="$(cygpath -w "$scratch/tmp")" TMP="$(cygpath -w "$scratch/tmp")"
 export PATH=/c/msys64/ucrt64/bin:$PATH
 gen="$scratch/port/gen"
 build="$scratch/port/build"; [ "$window" = ON ] && build="$scratch/port/build-window"
 mkdir -p "$scratch/tmp" "$gen/mod" "$gen/boot" "$build"
+if [ -z "$engine" ]; then
+  cmake -DBOZO_ENGINE_DOWNLOADS="$scratch" -P "$here/cmake/bozo_engine_fetch.cmake"
+  engine="$here/BozoEngine"
+fi
 python "$here/tools/nsod_disc.py" "$cue" exe > /dev/null   # SHA-1 check of both executables
 python "$here/tools/nsod_disc.py" "$cue" dump NINJA.EXE "$scratch/ninja.exe" > /dev/null
 python "$here/tools/nsod_disc.py" "$cue" dump SLUS_004.35 "$scratch/slus.exe" > /dev/null
