@@ -1127,7 +1127,13 @@ so runs with different settings show the same picture.
 
 ### Seen in passing
 - mount2 frame 1500: black bands at the bottom right, over the floor. The same with every setting off and with
-  smoothing limited to level 0: not from smoothing. Not looked into (missing polygons, or the game's own culling).
+  smoothing limited to level 0: not from smoothing.
+- Looked into: the floor under them is whole (every pixel there covered by its polygons). The bands are one draw of
+  untextured quads, all colour 0, drawn after the floor: in that frame's GP0 commands, 81 opaque flat quads
+  (`28000000`, not the semi-transparent `2A`), the outline of the yellow creature's three fins laid on the floor, so
+  its shadow. The routine that builds these quads (around 0x800170D4) writes 0x28, or 0x2A and its E1 when its
+  caller asks for semi-transparency; this caller does not. The ninja's own shadow is a solid black spot the same way
+  (forest). So the game's own opaque shadows, drawn as sent; not compared with a console.
 
 ### Checked
 - The published 0.7.46: its SHA-256 matches.
