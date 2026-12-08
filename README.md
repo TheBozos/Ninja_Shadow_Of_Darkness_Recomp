@@ -26,11 +26,12 @@ Built on [BozoEngine](https://github.com/TheBozos/BozoEngine)'s PS1 target, The 
 
 ## Status
 
-**Every level runs (2026-12-07), but the game has not been played through by hand yet.** All 18 levels were started
+**Every level runs (2026-12-07), and the first one was played by hand (2026-12-08).** All 18 levels were started
 and run for 3,000 frames each, headless, without a fault; the bosses' arenas (the hell1 dragon, the hell2 monster,
-hell3), the shop and the end sequence's credits were reached and checked from their pictures. A level's end was seen
-only for the tunnel, and no boss was fought: [docs/RECOMP_NOTES.md](docs/RECOMP_NOTES.md) says what was checked and
-what was not.
+hell3), the shop and the end sequence's credits were reached and checked from their pictures. In a window, with a
+PS4 controller, the movies, the title, the forest level to its end, the shop and the start of the cemetery were
+played (15 minutes, no fault) and judged to work well. The rest of the game has not been played through by hand,
+and no boss was fought: [docs/RECOMP_NOTES.md](docs/RECOMP_NOTES.md) says what was checked and what was not.
 
 What runs natively:
 - the boot as on the console: the boot program plays the publisher's logo and the opening movie (MDEC video with XA
@@ -45,14 +46,14 @@ What runs natively:
 What the PC adds:
 - **The picture at the window's resolution**, with anti-aliasing and texture options.
 - **Widescreen**: the 3D widened to 16:9 and culled for it; the HUD at the screen's edges, the menus centred.
-- **The window's options** (F2): the Video tab, a Cheats tab (infinite health, lives and items), save states and
-  Exit to desktop.
+- **The window's options** (F2): the Video tab, a Cheats tab (infinite health, lives, items and money), save states
+  and Exit to desktop.
 - **The same in the game's menus**: the pause menu and the front end's OPTIONS menu gain VIDEO, CHEATS and EXIT TO
   DESKTOP, drawn in the game's font and colours and steered with the pad.
 - **Save states**: F5 saves, F7 loads, F6 picks the slot.
 
 Next:
-- **Played by a person** in a visible window, from the title to the end, with the bosses fought.
+- **Played by a person** from the cemetery to the end, with the bosses fought.
 - The port's own menu rows in the game's other languages (they are English in every language today).
 - A **release** with a launcher, and a **Linux** build.
 

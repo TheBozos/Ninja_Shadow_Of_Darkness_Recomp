@@ -56,9 +56,10 @@ namespace nsod
         // Its functions
         constexpr uint32_t kDrawText = 0x800180A0, kDrawTitle = 0x80051A9C, kRect = 0x80051A28, kSound = 0x80055F54;
         constexpr uint32_t kMenuDraw = 0x8001BE60, kMenuInput = 0x8001BA60, kMenuBox = 0x8001C21C;
-        // The player's counters (docs/RECOMP_NOTES.md section 12)
+        // The player's counters (docs/RECOMP_NOTES.md sections 12 and 17)
         constexpr uint32_t kLives = 0x8006D030, kHealth = 0x8006D09C, kHealthMax = 0x8006D05C;
         constexpr uint32_t kPotions = 0x8006D0A0, kSmoke = 0x8006D07C;
+        constexpr uint32_t kMoney = 0x8006D044, kMoneyMost = 999; // the HUD's coins: three digits
 
         constexpr uint32_t kUp = 0x0010, kRight = 0x0020, kDown = 0x0040, kLeft = 0x0080, kStart = 0x0008;
         constexpr uint32_t kTriangle = 0x1000, kCircle = 0x2000, kCross = 0x4000;
@@ -92,7 +93,8 @@ namespace nsod
         std::mutex g_hostMutex;
         MenuHost g_host;
         std::atomic<bool> g_quit{false};
-        std::atomic<bool> g_infiniteHealth{false}, g_infiniteLives{false}, g_infiniteItems{false};
+        std::atomic<bool> g_infiniteHealth{false}, g_infiniteLives{false}, g_infiniteItems{false},
+            g_infiniteMoney{false};
 
         enum class Page
         {
@@ -182,12 +184,14 @@ namespace nsod
         {
             return {{"Infinite health", {"Off", "On"}, g_infiniteHealth.load() ? 1 : 0},
                     {"Infinite lives", {"Off", "On"}, g_infiniteLives.load() ? 1 : 0},
-                    {"Infinite items", {"Off", "On"}, g_infiniteItems.load() ? 1 : 0}};
+                    {"Infinite items", {"Off", "On"}, g_infiniteItems.load() ? 1 : 0},
+                    {"Infinite money", {"Off", "On"}, g_infiniteMoney.load() ? 1 : 0}};
         }
         void setCheat(int row, int value)
         {
-            std::atomic<bool> *const flags[3] = {&g_infiniteHealth, &g_infiniteLives, &g_infiniteItems};
-            if (row >= 0 && row < 3) flags[row]->store(value == 1);
+            std::atomic<bool> *const flags[4] = {&g_infiniteHealth, &g_infiniteLives, &g_infiniteItems,
+                                                 &g_infiniteMoney};
+            if (row >= 0 && row < 4) flags[row]->store(value == 1);
         }
         std::vector<MenuChoice> pageChoices()
         {
@@ -650,6 +654,7 @@ namespace nsod
             if (rd32(kPotions) < 9) wr32(kPotions, 9);
             if (rd32(kSmoke) < 9) wr32(kSmoke, 9);
         }
+        if (g_infiniteMoney.load() && rd32(kMoney) < kMoneyMost) wr32(kMoney, kMoneyMost);
     }
 
     std::atomic<bool> &quitRequested() { return g_quit; }
@@ -666,9 +671,12 @@ namespace nsod
 #ifdef NSOD_WINDOW
         bozo::app::ui::registerTab("Cheats", [] {
             ImGui::TextDisabled("They act in a level, at once. Also in the game's pause menu (Start, then CHEATS).");
-            std::atomic<bool> *const flags[3] = {&g_infiniteHealth, &g_infiniteLives, &g_infiniteItems};
-            const char *const names[3] = {"Infinite health", "Infinite lives (held at 9)", "Infinite items (potions and smoke bombs held at 9)"};
-            for (int k = 0; k < 3; ++k)
+            std::atomic<bool> *const flags[4] = {&g_infiniteHealth, &g_infiniteLives, &g_infiniteItems,
+                                                 &g_infiniteMoney};
+            const char *const names[4] = {"Infinite health", "Infinite lives (held at 9)",
+                                          "Infinite items (potions and smoke bombs held at 9)",
+                                          "Infinite money (coins held at 999)"};
+            for (int k = 0; k < 4; ++k)
             {
                 bool on = flags[k]->load();
                 if (ImGui::Checkbox(names[k], &on)) flags[k]->store(on);

@@ -937,3 +937,41 @@ the last Python lift but that comment, and both baselines match.
 ### Not verified
 - The window build on the fetched release (its SDL3 and Dear ImGui sources come from the network or
   `FETCHCONTENT_SOURCE_DIR_*`, as before).
+
+## 17. The first play session, and the money cheat (2026-12-08)
+
+### Played
+The user played the window build made from BozoEngine 0.7.39 (`tools/build_port.sh --window` without `BOZO_ENGINE`), with
+a PS4 controller and sound, for 872 s (52,313 frames). Judged: "works quite fine". From its log:
+- The boot program's movies, LoadExec, the front end, the forest level played to its end (frames 7,263 to 49,494), the
+  shop, then the cemetery's start; the run ended with code 0, no fatal error, no GPU register reached.
+- 59.99 game frames a second over the whole run.
+- The F2 Video tab was used: render scale 1.5 and 2, fullscreen, then borderless at 1920x1080, 8x anti-aliasing,
+  widescreen on (video.ini). F5 saved a state in the forest (frame 47,737); F7 was not used. No memory card save.
+- Not sure every sound cue was heard: not compared with a console.
+
+Seen in the log, not reported by the user:
+- **Uneven pictures.** In long stretches (the front end, frames 4,459 to 6,385, windowed; the forest, frames 7,588 to
+  14,085, 28,629 to 34,525 and 42,216 to 48,717) up to half of each 2 s slice's pictures came 21 to 30 ms after the
+  one before, while the game ran 60 frames a second and the average stayed 16.67 ms. Between them, 0 to 5 over 20 ms.
+  Not yet traced (the window's presenting, 8x anti-aliasing, the borderless mode?).
+- **The controller dropped once** (frame about 25,100: "no gamepad", then found again): two pictures 654 and 468 ms
+  late around it.
+- Two pictures about 650 ms late at the switches to fullscreen and borderless (expected for a mode change).
+
+### Infinite money
+- The coins (the HUD's top right, three digits; the shop's count) are a word at 0x8006D044, beside the other counters
+  of section 12. Found in a RAM dump of the play session's state (325 coins, the only 32-bit word holding 325) and
+  checked by writing it: 999 in the forest, the HUD shows 999 and the game keeps it; 456 in the shop (started with
+  `PS1_POKE` of the start level), the shop shows 456.
+- The cheat holds it at 999 at each VBlank while NINJA.EXE runs, like the others: a row in the pause and front end
+  menus' CHEATS page and in the F2 Cheats tab (`port/nsod_menu.cpp`).
+
+### Checked (headless, from the play session's state)
+- The pause menu's CHEATS page shows four rows and BACK; INFINITE MONEY turned on with the pad; the coins written to 5,
+  and 66 frames later the HUD shows 999 (RAM 999).
+- `tests/check_port.sh`: both baselines unchanged (the cheats are off by default). The window build builds.
+
+### Not verified
+- Buying in the shop with the cheat on, by a person.
+- The F2 Cheats tab's new box, seen in a window.
