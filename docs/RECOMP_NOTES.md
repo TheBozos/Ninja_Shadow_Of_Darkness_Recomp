@@ -978,9 +978,14 @@ Seen in the log, not reported by the user:
   borderless (frames 6,023 to 6,385), and two slices where the game itself made 58 frames a second (frames about 34,500,
   and 49,674 just after the shop's load). Outside those, 6 slices were short: the boot (frame 120), the controller's
   drop (25,141 and 25,262) and three of 115 to 119 pictures.
-- So no stutter from the port in those stretches; a loaded PC (the 88 % above) brings a frame's work nearer to a
-  refresh. Not changed: the line is BozoEngine's, for every port; measuring at the present instead would be an engine
-  change.
+- So most of those "late" pictures were not late on screen. Measuring at the present was then added to BozoEngine
+  (TheBozos/BozoEngine#271: the line gives both, "as finished" and "as shown"), and it found a real hitch hidden in
+  the count. Shown, muted window at 1280x720, the forest from the play session's state, 40 s each:
+  - default settings: 0 to 1 pictures over 20 ms per 2 s, both ways;
+  - the play session's settings (8x anti-aliasing, 16x texture smoothing, widescreen): 53 to 61 of 120 over 20 ms as
+    finished, but 0 to 4 as shown, max 32 to 36 ms: a picture held for two refreshes.
+  So with those settings a few pictures every 2 s were doubled; the play session probably had them too. Not traced yet
+  (the 8x rendering, the windowed present?).
 
 ### Infinite money
 - The coins (the HUD's top right, three digits; the shop's count) are a word at 0x8006D044, beside the other counters
