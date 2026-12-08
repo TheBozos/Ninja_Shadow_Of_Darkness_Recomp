@@ -995,7 +995,7 @@ Seen in the log, not reported by the user:
   and second, are the same to the pixel. The 460 "as finished" of that run was the PC: repeated, without smoothing
   1 then 338, with it 1 then 282 (and a picture held 212 ms in one run without it), while another session's file
   search kept a core busy. The "as finished" count follows the PC's load; read it beside "as shown" only.
-- Smoothing then made to do something (BozoEngine branch ps1/texture-smoothing, not merged): textured polygons keep
+- Smoothing then made to do something (TheBozos/BozoEngine#275, in master; not in a release yet): textured polygons keep
   point sampling where their texture is drawn as large as its texels or larger, and get trilinear, anisotropic
   levels where it is smaller; the levels averaged by alpha (cutouts keep their size and colour), tested at half.
   Sprites and the HUD (rectangles) are untouched. In the forest at 1280x720 it changes the distant stone wall, the
