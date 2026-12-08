@@ -422,8 +422,9 @@ The rasteriser runs every frame; 600 frames still take about 2-8 s headless.
 
 ## 7. The port on BozoEngine's PS1 target (2026-12-07)
 
-The spike's runtime and lifter moved into BozoEngine as a second machine beside the EE. They are on the branch
-`ps1/target`, which is local and not merged; the engine side is described in its `docs/ps1-target.md`. This
+The spike's runtime and lifter moved into BozoEngine as a second machine beside the EE. They are on BozoEngine's
+branch `ps1/target` (pull request TheBozos/BozoEngine#267, not merged yet); the engine side is described in its
+`docs/ps1-target.md`. Build this port against a checkout of that branch (`BOZO_ENGINE`). This
 repository is now a BozoEngine port. The spike (`src/`, `tools/build_spike.sh`, `tests/check_spike.sh`) stays as
 it was, as the reference the port was checked against.
 
