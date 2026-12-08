@@ -1009,7 +1009,7 @@ Seen in the log, not reported by the user:
 - The sprites are rectangles with exact texture coordinates (a count's digit u 200 to 207). At 3x a pixel centre
   falls right on the sprite's left edge, where u is exactly 200; rounding covered it with u just under, and the
   nearest texel was 199, the end of the font's previous glyph. Same in v above the bar (row 15 of its page).
-- Fixed in BozoEngine (branch fix/ps1-sprite-edge-texels, not merged): the PS1 draws 1/128 pixel up and left,
+- Fixed in BozoEngine (TheBozos/BozoEngine#273, released in 0.7.42): the PS1 draws 1/128 pixel up and left,
   off the centres of usual scales, the same pixels and texels at 1x (a bias on the texture coordinates instead only
   moved the line to the bottom edge); and with anti-aliasing the texture coordinate interpolated at the covered
   samples' centroid, since a pixel drawn for an edge sample otherwise takes its coordinate from its centre, outside
