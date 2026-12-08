@@ -1090,7 +1090,7 @@ The port builds and runs on Linux with the same scripts as on Windows.
 ### Checked
 - mount2 at the same second, before and after: the seams gone. One hairline is left along one row of tiles, where
   the two rows' vertices do not meet (a vertex of the far row 0.12 pixel off the near row's edge): most likely the
-  unsmoothed backdrop seen through that crack, not a texture leak.
+  unsmoothed backdrop seen through that crack, not a texture leak. Wrong: see section 20.
 - All 18 levels again with every setting on: no new artefact. The forest boss from the play session's state: the
   same as 0.7.43 but for its animation, its fur still smoothed.
 - Pacing: unchanged. A first hell1 run showed 280 pictures late during the boss; run twice more, 8 and 1 (the PC).
@@ -1104,3 +1104,32 @@ The port builds and runs on Linux with the same scripts as on Windows.
   starts (the bosses' arenas and the end sequence are reached because those levels start there).
 - A diagonal line from the dragon's wing in beach's opening flight, seen once with every setting on and not in the
   runs with one setting at a time (captures fall on different frames).
+
+## 20. mount2's last hairline, and beach's diagonal (2026-12-08)
+
+Both looked at with captures at exact frames (`--capture DIR F1,F2`, after those VBlanks) rather than at seconds,
+so runs with different settings show the same picture.
+
+### mount2's hairline: smoothing's coarser levels
+- At frame 1080, with 16x smoothing: the line along one row of the floor's tiles. Same frame, with the backdrop
+  replaced by magenta: no magenta, so not the backdrop through a crack. Same frame, with the bounded draws sampling
+  level 0 only: no line. So the coarser levels still read past the tile.
+- Why: the level trilinear reads follows the footprint's major axis (along the tiles, there), but the sample was
+  kept inside the tile only by the footprint along each axis; across the tiles the footprint is small, the level's
+  texels are not, and they reached the snow beside the tile in the page.
+- Fixed in BozoEngine (TheBozos/BozoEngine#280, released in 0.7.46): the sample is also kept half a texel of the
+  coarsest level read inside the tile, both ways. Frames 1080 and 1500: the line gone; 88 of 88 tests pass.
+
+### beach's diagonal: the model
+- Frames 1060, 1150 and 1200 of the opening flight, with every setting off, with every setting on, and with
+  widescreen alone: the line from the dragon's right wing is in all three, at the same place. It is the wing's
+  leading edge seen edge-on, the model's geometry, not something a setting adds. Not compared with a console.
+
+### Seen in passing
+- mount2 frame 1500: black bands at the bottom right, over the floor. The same with every setting off and with
+  smoothing limited to level 0: not from smoothing. Not looked into (missing polygons, or the game's own culling).
+
+### Checked
+- The published 0.7.46: its SHA-256 matches.
+- The port from the 0.7.46 pin (`BOZO_ENGINE` unset): the headless and window builds build, `tests/check_port.sh`
+  matches both baselines, and mount2's frame 1080 with 16x smoothing is the same picture as the engine branch's.
